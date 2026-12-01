@@ -1,0 +1,192 @@
+package catalog
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+const purchaseID = "9a7ca2be-f0a9-4395-a30d-db3781aa00e7"
+
+func purchaseFixture(t *testing.T) (context.Context, Store, ImportData) {
+	t.Helper()
+	ctx, s := testStore(t)
+	if err := s.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	supplier := Supplier{ID: "supplier", Name: "Поставщик", ContactEmail: "sales@example.test", SourceURL: "https://example.test", CheckedAt: now}
+	offer := Offer{ID: "cocoa", SupplierID: supplier.ID, Name: "Какао", Unit: "кг", Category: "Сырьё",
+		SourceURL: supplier.SourceURL + "/cocoa", TermsURLs: []string{supplier.SourceURL + "/conditions"},
+		CheckedAt: now, Prices: []Price{{MinQuantity: 1, UnitPriceKopecks: 25000}}}
+	other := offer
+	other.ID, other.Name = "vanilla", "Ваниль"
+	data := ImportData{supplier, []Offer{offer, other}}
+	if err := s.Import(ctx, data); err != nil {
+		t.Fatal(err)
+	}
+	return ctx, s, data
+}
+
+func TestPurchaseSnapshotAndRetry(t *testing.T) {
+	ctx, s, data := purchaseFixture(t)
+	input := PurchaseInput{ID: purchaseID, Name: "Кондитерский цех", Query: "какао", Destination: "Казань", Quantity: 20, Unit: "кг", OfferID: "missing"}
+	if _, err := s.CreatePurchase(ctx, "one", input); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("create with absent offer: %v", err)
+	}
+	if list, err := s.ListPurchases(ctx, "one"); err != nil || list == nil || len(list) != 0 {
+		t.Fatalf("partial purchase after failed create: %+v, %v", list, err)
+	}
+	input.OfferID = "cocoa"
+	created, err := s.CreatePurchase(ctx, "one", input)
+	if err != nil || created.CandidateCount != 1 || created.Name != input.Name || created.Query != input.Query ||
+		created.Destination != input.Destination || created.Quantity != input.Quantity || created.Unit != input.Unit ||
+		created.CreatedAt.IsZero() || created.UpdatedAt.IsZero() || len(created.Candidates) != 1 {
+		t.Fatalf("create: %+v, %v", created, err)
+	}
+	first := created.Candidates[0]
+	if first.Supplier.ContactEmail != data.Supplier.ContactEmail || first.Offer.ID != "cocoa" ||
+		first.Quantity != input.Quantity || first.Unit != input.Unit || first.Status != "new" || first.Version < 1 {
+		t.Fatalf("initial candidate: %+v", first)
+	}
+	note, status := "Ждём ответ в среду", "awaiting_quote"
+	updated, err := s.UpdateCandidate(ctx, "one", purchaseID, "supplier", CandidatePatch{Version: first.Version, Status: &status, Note: &note})
+	if err != nil || updated.Status != status || updated.Note != note || updated.Version <= first.Version || updated.Quantity != input.Quantity || updated.Unit != input.Unit {
+		t.Fatalf("update: %+v, %v", updated, err)
+	}
+
+	// Remove the saved offer and change contact information in the live catalog.
+	data.Supplier.ContactEmail = "new@example.test"
+	data.Supplier.CheckedAt = data.Supplier.CheckedAt.Add(time.Hour)
+	data.Offers = data.Offers[1:]
+	if err := s.Import(ctx, data); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.GetOffer(ctx, "cocoa"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("old offer still in catalog: %v", err)
+	}
+	retried, err := s.PutCandidate(ctx, "one", purchaseID, "supplier", "cocoa")
+	if err != nil || retried.Version != updated.Version || retried.Note != note || retried.Supplier.ContactEmail != first.Supplier.ContactEmail ||
+		len(retried.Offer.Prices) != 1 || retried.Offer.Prices[0].UnitPriceKopecks != 25000 ||
+		len(retried.Offer.TermsURLs) != 1 || retried.Offer.TermsURLs[0] != first.Offer.TermsURLs[0] {
+		t.Fatalf("retry after reimport changed snapshot: %+v, %v", retried, err)
+	}
+	input.Name, input.OfferID = "Повтор", "vanilla"
+	again, err := s.CreatePurchase(ctx, "one", input)
+	if err != nil || again.Name != created.Name || again.CandidateCount != 1 || again.Candidates[0].Offer.ID != "cocoa" ||
+		again.Candidates[0].Version != updated.Version || !again.CreatedAt.Equal(created.CreatedAt) {
+		t.Fatalf("create retry overwrote work: %+v, %v", again, err)
+	}
+	if _, err := s.PutCandidate(ctx, "one", purchaseID, "another-supplier", "vanilla"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("offer accepted for wrong supplier: %v", err)
+	}
+	switched, err := s.PutCandidate(ctx, "one", purchaseID, "supplier", "vanilla")
+	if err != nil || switched.Offer.ID != "vanilla" || switched.Status != status || switched.Note != note ||
+		switched.Supplier.ContactEmail != data.Supplier.ContactEmail || switched.Version <= updated.Version || switched.Quantity != input.Quantity {
+		t.Fatalf("switch offer: %+v, %v", switched, err)
+	}
+	if _, err := s.UpdateCandidate(ctx, "one", purchaseID, "supplier", CandidatePatch{Version: updated.Version, Note: &note}); !errors.Is(err, ErrCandidateConflict) {
+		t.Fatalf("stale edit after switching offers: %v", err)
+	}
+	empty := ""
+	cleared, err := s.UpdateCandidate(ctx, "one", purchaseID, "supplier", CandidatePatch{Version: switched.Version, Note: &empty})
+	if err != nil || cleared.Note != "" || cleared.Status != status {
+		t.Fatalf("clear note independently: %+v, %v", cleared, err)
+	}
+	if list, err := s.ListPurchases(ctx, "one"); err != nil || len(list) != 1 || list[0].CandidateCount != 1 || !list[0].UpdatedAt.After(created.CreatedAt) {
+		t.Fatalf("list after update: %+v, %v", list, err)
+	}
+	if err := s.DeleteCandidate(ctx, "one", purchaseID, "supplier"); err != nil {
+		t.Fatal(err)
+	}
+	again, err = s.CreatePurchase(ctx, "one", input)
+	if err != nil || again.CandidateCount != 0 || again.Candidates == nil || len(again.Candidates) != 0 {
+		t.Fatalf("create retry resurrected deleted candidate: %+v, %v", again, err)
+	}
+	if err := s.DeleteCandidate(ctx, "one", purchaseID, "supplier"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("absent candidate delete: %v", err)
+	}
+}
+
+func TestPurchaseOwnerIsolation(t *testing.T) {
+	ctx, s, _ := purchaseFixture(t)
+	input := PurchaseInput{ID: purchaseID, Name: "Первая закупка", OfferID: "cocoa"}
+	if _, err := s.CreatePurchase(ctx, "one", input); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.ListPurchases(ctx, "two"); err != nil || len(got) != 0 {
+		t.Fatalf("foreign list: %+v, %v", got, err)
+	}
+	if _, err := s.GetPurchase(ctx, "two", purchaseID); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("foreign read: %v", err)
+	}
+	if _, err := s.PutCandidate(ctx, "two", purchaseID, "supplier", "vanilla"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("foreign add: %v", err)
+	}
+	if _, err := s.UpdateCandidate(ctx, "two", purchaseID, "supplier", CandidatePatch{Version: 99}); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("foreign edit: %v", err)
+	}
+	if err := s.DeleteCandidate(ctx, "two", purchaseID, "supplier"); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("foreign candidate delete: %v", err)
+	}
+	if err := s.DeletePurchase(ctx, "two", purchaseID); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("foreign purchase delete: %v", err)
+	}
+	input.Name, input.OfferID = "Отдельная закупка", ""
+	second, err := s.CreatePurchase(ctx, "two", input)
+	if err != nil || second.Name != input.Name || second.CandidateCount != 0 || second.Candidates == nil {
+		t.Fatalf("independent owner with same UUID: %+v, %v", second, err)
+	}
+	if _, err := s.PutCandidate(ctx, "two", purchaseID, "supplier", "vanilla"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeletePurchase(ctx, "one", purchaseID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.GetPurchase(ctx, "one", purchaseID); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("deleted purchase: %v", err)
+	}
+	var orphans int
+	if err := s.Pool.QueryRow(ctx, "SELECT count(*) FROM purchase_candidates WHERE owner_key = 'one'").Scan(&orphans); err != nil || orphans != 0 {
+		t.Fatalf("cascade left %d rows: %v", orphans, err)
+	}
+	second, err = s.GetPurchase(ctx, "two", purchaseID)
+	if err != nil || second.CandidateCount != 1 || second.Candidates[0].Offer.ID != "vanilla" {
+		t.Fatalf("deleting purchase affected other owner: %+v, %v", second, err)
+	}
+}
+
+func TestConcurrentPurchaseWrites(t *testing.T) {
+	ctx, s, _ := purchaseFixture(t)
+	input := PurchaseInput{ID: purchaseID, Name: "Закупка", OfferID: "cocoa"}
+	var created [2]PurchaseDetail
+	var errs [2]error
+	var group sync.WaitGroup
+	for i := range created {
+		group.Go(func() { created[i], errs[i] = s.CreatePurchase(ctx, "owner", input) })
+	}
+	group.Wait()
+	for i := range created {
+		if errs[i] != nil || created[i].CandidateCount != 1 || len(created[i].Candidates) != 1 {
+			t.Fatalf("concurrent create: %+v, %v", created[i], errs[i])
+		}
+	}
+	version := created[0].Candidates[0].Version
+	for i, note := range []string{"Первый", "Второй"} {
+		group.Go(func() {
+			_, errs[i] = s.UpdateCandidate(ctx, "owner", purchaseID, "supplier", CandidatePatch{Version: version, Note: &note})
+		})
+	}
+	group.Wait()
+	if !((errs[0] == nil && errors.Is(errs[1], ErrCandidateConflict)) || (errs[1] == nil && errors.Is(errs[0], ErrCandidateConflict))) {
+		t.Fatalf("expected one committed edit, one stale edit: %v", errs)
+	}
+	detail, err := s.GetPurchase(ctx, "owner", purchaseID)
+	if err != nil || detail.Candidates[0].Version <= version || detail.Candidates[0].Note == "" {
+		t.Fatalf("lost concurrent edit: %+v, %v", detail, err)
+	}
+}

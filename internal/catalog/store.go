@@ -24,6 +24,9 @@ var initialSchema string
 //go:embed migrations/002_offer_terms.sql
 var offerTermsSchema string
 
+//go:embed migrations/003_purchases.sql
+var purchaseSchema string
+
 func (s Store) Migrate(ctx context.Context) error {
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		// The importer and HTTP server can start at the same time.
@@ -36,7 +39,7 @@ func (s Store) Migrate(ctx context.Context) error {
 		for _, migration := range []struct {
 			version int
 			sql     string
-		}{{1, initialSchema}, {2, offerTermsSchema}} {
+		}{{1, initialSchema}, {2, offerTermsSchema}, {3, purchaseSchema}} {
 			var applied bool
 			if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM catalog_migrations WHERE version = $1)", migration.version).Scan(&applied); err != nil {
 				return err
@@ -141,11 +144,15 @@ const offerColumns = `o.id, o.supplier_id, o.name, o.category, o.unit, o.source_
 	coalesce(to_char(o.price_list_date, 'YYYY-MM-DD'), ''), o.prices, o.checked_at,
 	o.pack_quantity, o.order_note, o.quote_restriction, o.quote_on_request_from, o.terms_urls`
 
+func (offer *Offer) scanFields() []any {
+	return []any{&offer.ID, &offer.SupplierID, &offer.Name, &offer.Category, &offer.Unit, &offer.SourceURL,
+		&offer.PriceListDate, &offer.Prices, &offer.CheckedAt, &offer.PackQuantity, &offer.OrderNote,
+		&offer.QuoteRestriction, &offer.QuoteOnRequestFrom, &offer.TermsURLs}
+}
+
 func scanOffer(row pgx.CollectableRow) (Offer, error) {
 	var offer Offer
-	err := row.Scan(&offer.ID, &offer.SupplierID, &offer.Name, &offer.Category, &offer.Unit, &offer.SourceURL,
-		&offer.PriceListDate, &offer.Prices, &offer.CheckedAt, &offer.PackQuantity, &offer.OrderNote,
-		&offer.QuoteRestriction, &offer.QuoteOnRequestFrom, &offer.TermsURLs)
+	err := row.Scan(offer.scanFields()...)
 	return offer, err
 }
 
@@ -157,12 +164,17 @@ func (s Store) GetOffer(ctx context.Context, id string) (Offer, error) {
 	return pgx.CollectOneRow(rows, scanOffer)
 }
 
+const supplierColumns = `s.id, s.name, s.website, s.contact_email, s.delivery_scope, s.source_url, s.checked_at`
+
+func (supplier *Supplier) scanFields() []any {
+	return []any{&supplier.ID, &supplier.Name, &supplier.Website, &supplier.ContactEmail,
+		&supplier.DeliveryScope, &supplier.SourceURL, &supplier.CheckedAt}
+}
+
 func (s Store) GetSupplier(ctx context.Context, id string) (Supplier, error) {
 	var supplier Supplier
-	err := s.Pool.QueryRow(ctx, `
-		SELECT id, name, website, contact_email, delivery_scope, source_url, checked_at
-		FROM suppliers WHERE id = $1`, id).Scan(&supplier.ID, &supplier.Name, &supplier.Website,
-		&supplier.ContactEmail, &supplier.DeliveryScope, &supplier.SourceURL, &supplier.CheckedAt)
+	err := s.Pool.QueryRow(ctx, "SELECT "+supplierColumns+" FROM suppliers s WHERE s.id = $1", id).
+		Scan(supplier.scanFields()...)
 	return supplier, err
 }
 
