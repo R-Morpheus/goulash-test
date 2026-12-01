@@ -3,6 +3,7 @@ WORKDIR /src/web
 COPY web/package*.json ./
 RUN npm ci
 COPY web/ ./
+COPY internal/geo/cities.json /src/internal/geo/cities.json
 RUN npm run build
 
 FROM golang:1.26 AS build

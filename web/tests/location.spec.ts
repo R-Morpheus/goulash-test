@@ -73,7 +73,7 @@ test('после отказа доступны повтор и ручной вы
 });
 
 for (const config of [
-  { title: 'вне зоны', latitude: 43.11, longitude: 131.88, accuracy: 50, message: 'пока нет тарифа' },
+  { title: 'вне зоны', latitude: 43.11, longitude: 131.88, accuracy: 50, message: 'Выберите город вручную' },
   { title: 'низкая точность', latitude: 55.75, longitude: 37.62, accuracy: 90000, message: 'Точности местоположения недостаточно' },
 ]) {
   test('геолокация: ' + config.title + ' — автоматической подстановки нет', async ({ context, page }) => {

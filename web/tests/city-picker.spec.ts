@@ -1,0 +1,58 @@
+import { expect, test } from '@playwright/test';
+
+test('поиск с клавиатуры меняет город и пересчитывает доставку после перезагрузки', async ({ context, page }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 55.789, longitude: 49.122, accuracy: 80 });
+  await page.goto('/?q=вода&quantity=20&unit=l#catalog');
+  const place = page.getByRole('button', { name: /^Место доставки:/ });
+  const panel = page.getByRole('region', { name: 'Выбор места доставки' });
+  const search = panel.getByRole('searchbox', { name: 'Поиск города' });
+  const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Волна и зерно' }) });
+  await expect(card).toContainText('Доставка · Казань');
+  await place.click();
+  await expect(search).toBeFocused();
+  await search.fill('НОВОСИБ');
+  const city = panel.getByRole('button', { name: /^Новосибирск(?:\s|$)/u });
+  await search.press('ArrowDown');
+  await expect(city).toBeFocused();
+  await city.press('ArrowUp');
+  await expect(search).toBeFocused();
+  await search.press('Enter');
+  await expect(place).toBeFocused();
+  await expect(card).toContainText(/Доставка · Новосибирск · ≈ [\d\s,.]+₽/u);
+  await page.reload();
+  await expect(place).toHaveText('Новосибирск');
+  await expect(card).toContainText(/Доставка · Новосибирск · ≈ [\d\s,.]+₽/u);
+});
+
+test('на телефоне можно очистить поиск и выбрать одноимённый город по региону', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  const place = page.getByRole('button', { name: /^Место доставки:/ });
+  const panel = page.getByRole('region', { name: 'Выбор места доставки' });
+  const search = panel.getByRole('searchbox', { name: 'Поиск города' });
+  await place.click();
+  await search.fill('ццццццц');
+  await expect(panel.getByText('Город не найден.', { exact: false })).toBeVisible();
+  await search.press('Enter');
+  await expect(panel).toBeVisible();
+  await search.fill('');
+  await expect(panel.getByRole('button', { name: 'Казань', exact: true })).toBeVisible();
+  await search.fill('кировск');
+  const city = panel.getByRole('button', { name: /^Кировск\s+.*Ленинградск/i });
+  await expect(panel.getByRole('button', { name: /^Кировск\s+.*Мурманск/i })).toBeVisible();
+  await city.click();
+  await expect(place).toHaveAccessibleName('Место доставки: Кировск, Ленинградская область');
+  const trigger = await place.boundingBox();
+  expect(trigger!.x + trigger!.width).toBeLessThanOrEqual(320);
+  await place.click();
+  await expect(search).toHaveValue('');
+  await expect(city).toHaveAttribute('aria-pressed', 'true');
+  const bounds = await panel.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await search.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(place).toBeFocused();
+});

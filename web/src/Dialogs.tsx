@@ -144,6 +144,7 @@ function warehouse({ supplier }: Entry) {
 
 function freight({ offer, supplier }: Entry) {
   if (offer.delivery) return '≈ ' + rub(offer.delivery.costKopecks) + ' · ' + cityLabel(offer.delivery.toCity)
+    + (offer.delivery.distanceKm != null ? ' · ' + offer.delivery.distanceKm.toLocaleString('ru-RU') + ' км по прямой' : '')
   return supplier?.profile?.warehouseCity ? 'Для оценки нужны город и объём в единицах товара' : 'Запросить тариф'
 }
 

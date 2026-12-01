@@ -4,7 +4,7 @@ import { BookmarkPlus, CalendarDays, Check, Columns3, ExternalLink, LoaderCircle
 import { searchCatalog } from './api';
 import { rememberSearch } from './recentSearches';
 import { CompareDialog, OfferDialog } from './Dialogs';
-import { cities, cityLabel, formatDate, rub, supplierName, unitLabel, units } from './types';
+import { cityOptions, cityLabel, resolveDestination, formatDate, rub, supplierName, unitLabel, units } from './types';
 import type { Entry, Unit } from './types';
 import { Reputation } from './Reputation';
 import { SelectMenu } from './SelectMenu';
@@ -35,13 +35,12 @@ function readFilters(): Filters {
   if (!['q', 'destination', 'quantity', 'unit', 'offerUnit', 'category'].some(key => params.has(key))) {
     return initial;
   }
-  const place = (params.get('destination') ?? '').toLocaleLowerCase('ru');
-  const destination = cities.find(city => city.value.toLowerCase() === place || city.label.toLocaleLowerCase('ru') === place);
+  const destination = resolveDestination(params.get('destination') ?? '');
   const quantity = params.get('quantity') ?? '';
   const hasCriteria = ['q', 'quantity', 'unit', 'offerUnit', 'category'].some(key => params.get(key)?.trim());
   return {
     q: (params.get('q') ?? '').slice(0, 160),
-    destination: !params.has('destination') && hasCriteria ? null : destination?.value ?? '',
+    destination: !params.has('destination') && hasCriteria ? null : destination,
     quantity: /^\d+$/.test(quantity) && Number(quantity) >= 1 && Number(quantity) <= 1_000_000 ? String(Number(quantity)) : '',
     unit: units.find(item => item.value === (params.get('offerUnit') ?? params.get('unit')))?.value ?? (quantity ? 'kg' : ''),
     category: params.get('category') === 'bakery-ingredients' ? 'bakery-ingredients' : '',
@@ -239,7 +238,7 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
                 onChange={e => setDraft({ ...draft, q: e.target.value, category: '' })} /></span>
           </label>
           <div className="search-field city-field"><span>Куда доставить</span>
-            <SelectMenu label="Куда доставить" value={draft.destination ?? preferredCity} options={cities}
+            <SelectMenu label="Куда доставить" value={draft.destination ?? preferredCity} options={cityOptions(draft.destination, preferredCity)}
               onChange={destination => setDraft({ ...draft, destination })} />
           </div>
           <label className="search-field volume-field">

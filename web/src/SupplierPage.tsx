@@ -4,14 +4,13 @@ import { getSupplier, searchCatalog } from './api';
 import { OfferDialog } from './Dialogs';
 import { SelectMenu } from './SelectMenu';
 import { Reputation } from './Reputation';
-import { cities, cityLabel, ratingLabel, rub, supplierReputation, unitLabel, type Entry, type Offer, type Supplier } from './types';
+import { cityOptions, cityLabel, resolveDestination, ratingLabel, rub, supplierReputation, unitLabel, type Entry, type Offer, type Supplier } from './types';
 import type { PurchaseContext } from './purchaseApi';
 import './supplier.css';
 
 type Props = { id: string; preferredCity: string; routeCity: string | null; cityChange: number; onSave: (entry: Entry, context: PurchaseContext) => void };
 
 function ShippingEstimate({ id, offers, initialCity, cityChange }: { id: string; offers: Offer[]; initialCity: string; cityChange: number }) {
-  const localCities = cities.filter(city => city.value && city.value !== 'RU');
   const params = new URLSearchParams(window.location.search);
   const search = params.get('q')?.trim().toLocaleLowerCase('ru');
   const first = (search && offers.find(item => item.name.toLocaleLowerCase('ru').includes(search) &&
@@ -23,6 +22,7 @@ function ShippingEstimate({ id, offers, initialCity, cityChange }: { id: string;
   const offer = offers.find(item => item.id === product)!;
   const [overrideCity, setOverrideCity] = useState<string | null>(null);
   const city = overrideCity ?? initialCity;
+  const localCities = cityOptions(initialCity, city).filter(option => option.value && option.value !== 'RU');
   const [amount, setAmount] = useState(String(initialAmount));
   const [request, setRequest] = useState<{ city: string | null; product: string; amount: number; unit: string } | null>({
     city: null, product: first.id, amount: initialAmount, unit: first.unit,
@@ -78,7 +78,7 @@ function ShippingEstimate({ id, offers, initialCity, cityChange }: { id: string;
         <div><span>Срок с учётом отгрузки</span><strong>{answer.delivery.minDays}–{answer.delivery.maxDays} дн.</strong></div>
         {answer.delivery.totalWithDeliveryKopecks != null && <div><span>Товар с доставкой</span><strong>≈ {rub(answer.delivery.totalWithDeliveryKopecks)}</strong></div>}
         {answer.quoteReason && <p>{answer.quoteReason}</p>}
-        <p>Оценка по демонстрационному тарифу до города получателя. Точный адрес и дату согласуйте при заказе.</p></>
+        <p>Оценка по демонстрационному тарифу{answer.delivery.distanceKm != null ? `, исходя из расстояния по прямой (${answer.delivery.distanceKm.toLocaleString('ru-RU')} км)` : ' до города получателя'}. Точный адрес и дату согласуйте при заказе.</p></>
       : <p>{answer.quoteReason || 'Уточните стоимость и сроки доставки у поставщика.'}</p>}</div>}
   </section>;
 }
@@ -98,9 +98,8 @@ export function SupplierPage({ id, preferredCity, routeCity, cityChange, onSave 
     return () => controller.abort();
   }, [id, attempt]);
 
-  const name = routeCity?.trim().toLocaleLowerCase('ru');
-  const routeOption = cities.find(item => item.value.toLowerCase() === name || item.label.toLocaleLowerCase('ru') === name);
-  const initialCity = routeCity === null ? preferredCity : routeOption?.value === 'RU' ? '' : routeOption?.value ?? '';
+  const selectedCity = resolveDestination(routeCity ?? preferredCity);
+  const initialCity = selectedCity === 'RU' ? '' : selectedCity;
   if (!data) return <section className="catalog-state"><a href="#catalog">В каталог</a>{failed
     ? <><h1>Профиль поставщика недоступен</h1><button onClick={() => setAttempt(n => n + 1)}>Повторить загрузку</button></>
     : <p role="status">Загружаем профиль поставщика…</p>}</section>;

@@ -1,3 +1,5 @@
+import { deliveryCityLabel, getDeliveryCity } from './cityDirectory';
+
 export type Unit = 'kg' | 'l' | 'pcs' | 'pack-50g';
 
 export interface Price {
@@ -21,6 +23,8 @@ export interface Delivery {
   maxDays: number;
   totalWithDeliveryKopecks?: number;
   estimated: true;
+  basis?: 'distance';
+  distanceKm?: number;
 }
 
 export interface Offer {
@@ -101,7 +105,7 @@ export function supplierName({ offer, supplier }: Entry) {
   }
 }
 
-export const cities = [
+const cities = [
   { value: '', label: 'Все направления' }, { value: 'kazan', label: 'Казань' },
   { value: 'moscow', label: 'Москва' }, { value: 'saint-petersburg', label: 'Санкт-Петербург' },
   { value: 'RU', label: 'Россия' },
@@ -112,7 +116,24 @@ export const units: { value: Unit; label: string }[] = [
 ];
 
 export function cityLabel(slug: string) {
-  return cities.find(city => city.value.toLowerCase() === slug.toLowerCase())?.label ?? slug;
+  const city = getDeliveryCity(slug);
+  return city ? deliveryCityLabel(city) : cities.find(option => option.value.toLowerCase() === slug.toLowerCase())?.label ?? slug;
+}
+
+export function resolveDestination(value: string) {
+  const place = value.trim().toLocaleLowerCase('ru');
+  if (place === 'ru' || place === 'россия') return 'RU';
+  return getDeliveryCity(place)?.id ?? '';
+}
+
+export function cityOptions(...destinations: (string | null)[]) {
+  const options = [...cities];
+  for (const value of destinations) {
+    if (!value || options.some(option => option.value === value)) continue;
+    const city = getDeliveryCity(value);
+    if (city) options.push({ value: city.id, label: deliveryCityLabel(city) });
+  }
+  return options;
 }
 
 export function supplierReputation(supplier: Supplier | null) {

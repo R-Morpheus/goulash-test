@@ -1,14 +1,10 @@
 import type { Candidate, PurchaseContext } from './purchaseApi'
-import { rub, unitLabel } from './types'
-
-const destinations: Record<string, string> = {
-  kazan: 'Казань', moscow: 'Москва', 'saint-petersburg': 'Санкт-Петербург', ru: 'Россия',
-}
+import { cityLabel, rub, unitLabel } from './types'
 
 const quantityFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 })
 
 function destinationName(destination: string) {
-  return destinations[destination?.toLowerCase()] ?? destination
+  return destination ? cityLabel(destination) : ''
 }
 
 function amount(context: PurchaseContext) {

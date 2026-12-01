@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { cityLabel } from './types';
+import { getDeliveryCity } from './cityDirectory';
 
 // Rounded GeoNames city centres (IDs 551487, 524901, 498817; geonames.org, CC BY).
-// Each radius bounds the prototype's automatic match; the manual cities use the same tariffs.
+// Each radius bounds the automatic match. Manual selection uses the full directory.
 const zones = [
   { city: 'kazan', lat: 55.789, lon: 49.122, radiusKm: 20 },
   { city: 'moscow', lat: 55.752, lon: 37.618, radiusKm: 25 },
   { city: 'saint-petersburg', lat: 59.939, lon: 30.314, radiusKm: 25 },
 ];
-export const deliveryCities = zones.map(({ city }) => ({ city, label: cityLabel(city) }));
 const cityKey = 'goulash.delivery-city';
 const attemptKey = 'goulash.location-attempt';
 
@@ -19,7 +18,7 @@ type Selection = { city: string; source: Source; revision: number };
 function storedCity() {
   try {
     const saved = localStorage.getItem(cityKey);
-    return zones.find(zone => zone.city === saved)?.city ?? '';
+    return saved ? getDeliveryCity(saved)?.id ?? '' : '';
   } catch { return ''; }
 }
 
