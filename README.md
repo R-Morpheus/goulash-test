@@ -76,8 +76,8 @@ curl -G 'http://127.0.0.1:18084/api/v1/offers' \
 Основные зависимости — `pgx` для PostgreSQL, `goquery` для HTML и `swaggo/files` для локальных ресурсов Swagger UI. HTTP-сервер использует `net/http`. Версии закреплены в `go.mod` и `go.sum`.
 
 ```sh
-go test ./...
-go vet ./...
+go test ./cmd/... ./internal/...
+go vet ./cmd/... ./internal/...
 ```
 
 Для интеграционного теста задайте `TEST_DATABASE_URL` с адресом тестового PostgreSQL. Тест создаёт временную схему и удаляет её при завершении. Для запуска сервера вне Docker задайте `DATABASE_URL` и выполните `go run ./cmd/goulash serve`. Миграция применяется автоматически. Команда `go run ./cmd/goulash import` использует ту же БД.
@@ -92,7 +92,29 @@ npm run dev
 
 Для сборки выполните `npm run build` в каталоге `web`. Вне Docker Go раздаёт `web/dist` при запуске из корня проекта. Путь можно изменить через `GOULASH_WEB_DIR`.
 
-Для сквозной проверки оставьте Docker-стенд запущенным и наполненным обоими прайсами. Из `web` выполните `npx playwright install chromium` и `npm run test:e2e`. Для уже установленного Chrome можно задать путь к бинарнику в `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Адрес проверяемого сервиса переопределяется через `GOULASH_BASE_URL`.
+## Тесты и линтеры
+
+Из корня репозитория `make check` запускает те же проверки, что и GitHub Actions при push и pull request. Понадобятся Go версии из `go.mod`, Node.js 24.15 или новее в ветке 24, Docker Compose, Make и `golangci-lint` 2.13.0. Перед первым прогоном установите зависимости и Chromium.
+
+```sh
+npm --prefix web ci
+(cd web && npx playwright install chromium)
+make check
+```
+
+Если Chrome уже установлен, `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` может указывать на его исполняемый файл. В Linux для установки системных зависимостей браузера используйте `npx playwright install --with-deps chromium` из `web`.
+
+| Проверка | Команда из корня |
+|---|---|
+| ESLint для TypeScript и React Hooks, проверка типов, Stylelint для CSS и golangci-lint для Go | `make lint` |
+| Компоненты React и клиентская логика в Vitest с отчётом по `web/src` | `make test-web` |
+| Go с PostgreSQL, детектором гонок и отчётом о покрытии | `make test-go` при заданном `TEST_DATABASE_URL` |
+| Генеративные проверки порогов цены и разбора рублей в копейки | `make fuzz` или `make fuzz FUZZTIME=30s` |
+| Сборка приложения, тесты Go и браузерные сценарии на отдельном стенде | `make test-integration` |
+
+Интеграционный прогон поднимает отдельные API и PostgreSQL на свободных локальных портах. Два прайса поставщиков загружаются из зафиксированных HTML-образцов, а демонстрационные предложения добавляют обычные миграции. По окончании тестовый стенд и его том удаляются. Для запуска Playwright на уже подготовленном стенде задайте `GOULASH_BASE_URL` и выполните `npm --prefix web run test:e2e`.
+
+Отчёт Vitest доступен в `web/coverage/index.html`. Для Go выполните `go tool cover -html=coverage.out`. При ошибке браузерного сценария Playwright сохраняет трассировку в `web/test-results`.
 
 | Путь | Содержимое |
 |---|---|
@@ -101,6 +123,7 @@ npm run dev
 | `internal/catalog` | Модель, SQL-миграции, поиск, импорт и сохранённые закупки |
 | `internal/httpapi` | Обработчики, OpenAPI и Swagger UI |
 | `web/src` | Поиск, сравнение, сохранённые закупки и черновик запроса |
+| `web/unit` | Модульные и компонентные проверки React и TypeScript |
 | `web/tests` | Браузерные проверки рабочего сценария, мобильной версии и ошибок |
 
 Этапы разработки, критерии приёмки и материалы для сдачи собраны в [роадмапе](ROADMAP.md). Короткая карта кода, правила работы с данными и точечные проверки для AI-агентов — в [AGENTS.md](AGENTS.md).
