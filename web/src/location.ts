@@ -105,7 +105,7 @@ export function useDeliveryLocation() {
     }
     window.addEventListener('storage', sync);
     return () => {
-      requestId.current++;
+      requestId.current = requestId.current + 1;
       window.clearTimeout(timer);
       window.removeEventListener('storage', sync);
     };

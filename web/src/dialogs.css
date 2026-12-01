@@ -100,11 +100,10 @@
 .om-table-scroll { padding-bottom: .5rem; }
 .om-table-scroll:focus-visible { outline-offset: -3px; }
 .om-table { width: 100%; table-layout: fixed; border-spacing: 0; text-align: left; }
-.om-table td, .om-table th { padding: .78rem 1rem; vertical-align: top; white-space: pre-line; overflow-wrap: anywhere; }
-.om-table th, .om-table td { border-top: 1px solid var(--line, #dce1d8); }
+.om-table td, .om-table th { padding: .78rem 1rem; vertical-align: top; white-space: pre-line; overflow-wrap: anywhere; border-top: 1px solid var(--line, #dce1d8); }
 .om-table th:first-child { width: 10.5rem; color: var(--muted, #52645b); }
-.om-table thead th { background: #edf3ec; color: var(--green, #214f39); position: sticky; top: 0; z-index: 1; }
-.om-table tbody th { background: #f7f8f4; font-weight: 550; }
+.om-table thead th { background: #edf3ec; color: var(--green, #214f39); position: sticky; top: 0; z-index: 2; }
+.om-table tbody th { background: #f7f8f4; font-weight: 550; position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 var(--line); }
 .om-table thead th strong, .om-table thead th small { display: block; }
 .om-table thead th small { margin-top: .35rem; color: #44594c; font-weight: 450; font-size: .85rem; line-height: 1.45; }
 .om-table td + td, .om-table th + th, .om-table th + td { border-left: 1px solid var(--line, #dce1d8); }
@@ -124,8 +123,6 @@
 .om-count { margin-right: auto; font-size: .88rem; font-weight: 600; color: var(--green); }
 p.om-price-hint { margin: 0; padding: 0 1.8rem .75rem; flex: none; }
 .om-table thead th:first-child { left: 0; z-index: 3; box-shadow: 1px 0 var(--line); }
-.om-table tbody th { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 var(--line); }
-.om-table thead th { z-index: 2; }
 .om-demo-tag { display: inline-block; font-size: .75rem; padding: 1px 7px; color: #704820; background: #fae9ce; border-radius: 6px; margin-bottom: 5px; }
 .om-name-link { color: inherit; text-decoration-color: #9eb4a3; text-underline-offset: .15em; }
 .om-name-link:hover { color: #93471e; }

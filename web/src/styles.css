@@ -13,12 +13,11 @@
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-width: 290px; }
 #root { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
-button, input, select { font: inherit; }
+button, input, select { color: inherit; font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 button, select { cursor: pointer; }
 button:disabled { cursor: default; }
 a { color: inherit; }
-button, input, select { color: inherit; }
 button { background: transparent; border: 0; }
 :is(a, button, input, select, [tabindex]):focus-visible { outline: 3px solid #aa5027; outline-offset: 3px; }
 .page-width { width: min(1196px, calc(100% - 88px)); margin-inline: auto; }
@@ -98,7 +97,7 @@ button { background: transparent; border: 0; }
 .unit-price, .quote-reason, .delivery-line { color: var(--muted); font-size: .86rem; line-height: 1.5; }
 .quote-reason { margin: 3px 0; }
 .delivery-line { display: flex; align-items: center; gap: 6px; margin: 11px 0 16px; }
-.card-footer { margin-top: auto; padding-top: 13px; border-top: 1px solid #e6eae3; }
+.card-footer { flex-wrap: wrap; margin-top: auto; padding-top: 13px; border-top: 1px solid #e6eae3; }
 .offer-source, .details-button { display: inline-flex; gap: 6px; align-items: center; font-size: .86rem; }
 .offer-source { color: var(--muted); text-decoration: none; }
 .offer-source:hover { text-decoration: underline; }
@@ -106,7 +105,7 @@ button { background: transparent; border: 0; }
 .checked-date { color: var(--muted); font-size: .79rem; display: inline-flex; align-items: center; gap: 5px; }
 .preset-button[aria-pressed=true] { border-color: #b6c8b7; background: #e9f0e5; color: #355a40; }
 .selection-limit { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .9rem; }
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .offer-price.is-unknown { font-size: 1.28rem; color: #825728; }
 .details-button { color: #2b503d; padding: 7px 12px; border: 1px solid #d9e3d6; min-height: 35px; }
 .catalog-state { padding: 34px 22px; color: var(--muted); text-align: center; line-height: 1.5; }
@@ -157,7 +156,6 @@ button { background: transparent; border: 0; }
   .results-toolbar { flex-wrap: wrap; }
   .compare-check { font-size: .8rem; }
 }
-.card-footer { flex-wrap: wrap; }
 .card-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 .save-offer-button { background: #eaf1e7; border-color: #c9dbc6; }
 @media (max-width: 620px) {
