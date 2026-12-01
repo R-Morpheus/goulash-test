@@ -88,7 +88,8 @@
 .om-manual { flex-basis: 100%; font-size: .875rem; }
 .om-manual input { display: block; margin-top: .3rem; padding: .35rem; max-width: 100%; font: inherit; }
 .om-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.om-toolbar { display: flex; justify-content: flex-end; padding: .75rem 1.8rem; }
+.om-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; justify-content: flex-end; padding: .75rem 1.8rem; }
+.om-price-hint { flex: 1 1 20rem; margin: 0; font-size: .88rem; line-height: 1.45; color: var(--muted); }
 .om-toolbar label { display: inline-flex; gap: .55rem; align-items: center; font-size: .92rem; cursor: pointer; }
 .om-toolbar input { width: 1rem; height: 1rem; accent-color: var(--green, #214f39); }
 .om-table-scroll { padding-bottom: .5rem; }

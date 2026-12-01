@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Check, ChevronRight, FolderOpen, Trash2 } from 'lucide-react'
-import { Modal } from './Dialogs'
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Columns3, FolderOpen, Trash2 } from 'lucide-react'
+import { CompareDialog, Modal } from './Dialogs'
 import { CandidateEditor } from './PurchaseCandidate'
 import {
-  addCandidate, createPurchase, errorText, getPurchase, listPurchases, removeCandidate, removePurchase,
+  addCandidate, createPurchase, errorText, getPurchase, getPurchaseComparison, listPurchases, removeCandidate, removePurchase,
   type Candidate, type PurchaseContext, type PurchaseDetail,
 } from './purchaseApi'
 import { contextSummary } from './purchaseText'
@@ -130,9 +130,25 @@ function PurchaseList({ onOpen }: { onOpen: (id: string) => void }) {
   </>
 }
 
+function SavedComparison({ purchase, onClose }: { purchase: PurchaseDetail; onClose: () => void }) {
+  const loader = useCallback(() => getPurchaseComparison(purchase.id), [purchase.id])
+  const { data, error, retry } = useLoad(loader)
+  const subtitle = [purchase.name, contextSummary(purchase)].filter(Boolean).join(' · ')
+  return <CompareDialog entries={data?.items ?? []} subtitle={subtitle} onClose={onClose}>
+    {!data ? <div className="om-body pu-load">
+      {error ? <><p role="alert">{error}</p><button className="pu-btn" onClick={retry}>Повторить загрузку</button></>
+        : <p role="status">Загружаем сохранённые предложения…</p>}
+    </div> : data.items.length < 2 ? <div className="om-body pu-load">
+      <p role="status">В закупке сейчас {candidateCount(data.items.length)}. Для сравнения нужны предложения хотя бы двух поставщиков.</p>
+      <button className="pu-btn" onClick={onClose}>Вернуться к закупке</button>
+    </div> : null}
+  </CompareDialog>
+}
+
 function PurchasePage({ id, onOpen }: { id: string; onOpen: (id: string | null) => void }) {
   const loader = useCallback(async () => { await listPurchases(); return getPurchase(id) }, [id])
   const { data, setData, error, retry } = useLoad<PurchaseDetail>(loader)
+  const [comparing, setComparing] = useState(false)
   const [toDelete, setToDelete] = useState<'purchase' | Candidate | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
@@ -160,7 +176,15 @@ function PurchasePage({ id, onOpen }: { id: string; onOpen: (id: string | null) 
     {!data ? <Loading error={error} retry={retry} /> : <>
       <div className="pu-title"><div><h1>{data.name}</h1>
         <p>{[contextSummary(data), candidateCount(data.candidateCount)].filter(Boolean).join(' · ')}</p>
-      </div><button className="pu-btn pu-danger" onClick={() => confirmDelete('purchase')}><Trash2 size={15} aria-hidden />Удалить закупку</button></div>
+      </div><div className="pu-actions">
+        <button type="button" className="pu-btn pu-primary" disabled={data.candidates.length < 2}
+          aria-describedby={data.candidates.length < 2 ? 'compare-minimum' : undefined} onClick={() => setComparing(true)}>
+          <Columns3 size={16} aria-hidden />Сравнить поставщиков
+        </button>
+        <button className="pu-btn pu-danger" onClick={() => confirmDelete('purchase')}><Trash2 size={15} aria-hidden />Удалить закупку</button>
+      </div></div>
+      {data.candidates.length < 2 && <p id="compare-minimum" className="pu-muted">Для сравнения добавьте в закупку предложения хотя бы двух поставщиков.</p>}
+      {comparing && <SavedComparison purchase={data} onClose={() => setComparing(false)} />}
       {message && <p className="pu-saved" role="status">{message}</p>}
       {data.candidates.length ? <div className="pu-candidates">{data.candidates.map(c =>
         <CandidateEditor key={c.supplier.id} candidate={c} purchase={data} onRemove={() => confirmDelete(c)} />

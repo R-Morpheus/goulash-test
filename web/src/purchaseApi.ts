@@ -10,6 +10,7 @@ export type PurchaseSummary = PurchaseContext & {
   updatedAt: string
 }
 export type Candidate = { supplier: Supplier; offer: Offer; note: string; status: ContactStatus; version: number }
+export type ComparisonItem = { supplier: Supplier; offer: Offer; deltaKopecks: number | null }
 export type PurchaseDetail = PurchaseSummary & { candidates: Candidate[] }
 
 const root = '/api/v1/purchases'
@@ -55,6 +56,7 @@ export function listPurchases() {
 }
 
 export const getPurchase = (id: string) => request<PurchaseDetail>(purchaseURL(id))
+export const getPurchaseComparison = (id: string) => request<{ items: ComparisonItem[] }>(purchaseURL(id) + '/comparison')
 export const createPurchase = (data: PurchaseContext & { id: string; name: string; offerId: string }) =>
   request<PurchaseDetail>(root, 'POST', { ...data, unit: data.quantity === undefined ? undefined : data.unit })
 export const addCandidate = (id: string, supplierId: string, offerId: string) =>

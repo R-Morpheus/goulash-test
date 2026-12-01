@@ -169,18 +169,43 @@ export function OfferDialog({ entry, onClose, onSave }: { entry: Entry; onClose:
 
 function different(values: string[]) { return new Set(values).size > 1 }
 
-export function CompareDialog({ entries, onClose }: { entries: Entry[]; onClose: () => void }) {
+type ComparisonEntry = Entry & { deltaKopecks?: number | null }
+
+function priceDifference({ deltaKopecks, offer }: ComparisonEntry) {
+  if (deltaKopecks == null) return offer.quote ? 'Нужна вторая цена' : 'Сумму нужно уточнить'
+  return (deltaKopecks > 0 ? '+' : '') + rub(deltaKopecks)
+}
+
+type ComparisonProps = {
+  entries: ComparisonEntry[]
+  subtitle?: string
+  children?: ReactNode
+  onClose: () => void
+}
+
+export function CompareDialog({ entries, onClose, subtitle, children }: ComparisonProps) {
+  return <Modal title="Сравнение предложений" subtitle={subtitle} wide onClose={onClose}>
+    {children ?? <ComparisonTable entries={entries} />}
+  </Modal>
+}
+
+function ComparisonTable({ entries }: { entries: ComparisonEntry[] }) {
   const [differencesOnly, setDifferencesOnly] = useState(false)
-  const rows: (Term & { render?: (entry: Entry) => ReactNode })[] = [
-    { label: 'Сумма без доставки', value: ({ offer }: Entry) => [total(offer), offer.quoteReason].filter(Boolean).join('\n') },
+  const hasSavedPrices = entries.some(entry => entry.deltaKopecks !== undefined)
+  const rows: { label: string; value: (entry: ComparisonEntry) => string; render?: (entry: ComparisonEntry) => ReactNode }[] = [
+    { label: 'Сумма без доставки', value: ({ offer }) => [total(offer), offer.quoteReason].filter(Boolean).join('\n') },
+    ...(hasSavedPrices ? [{ label: 'Разница с минимальной суммой', value: priceDifference }] : []),
     { label: 'Почта', value: entry => entry.supplier?.contactEmail ?? '', render: entry => <Contact entry={entry} /> },
     ...terms,
   ]
   const visible = rows.filter(row => !differencesOnly || different(entries.map(row.value)))
   const showSources = !differencesOnly || different(entries.map(e => Array.from(sources(e).keys()).join('\n')))
   return (
-    <Modal title="Сравнение предложений" wide onClose={onClose}>
+    <>
       <div className="om-toolbar">
+        {hasSavedPrices && entries.every(entry => entry.deltaKopecks === null) && <p className="om-price-hint">
+          Для расчёта разницы нужны цены как минимум двух поставщиков на объём этой закупки.
+        </p>}
         <label><input type="checkbox" checked={differencesOnly} onChange={event => setDifferencesOnly(event.target.checked)} />Только различия</label>
       </div>
       <div className="om-table-scroll" role="region" aria-label="Таблица сравнения" tabIndex={0}>
@@ -201,6 +226,6 @@ export function CompareDialog({ entries, onClose }: { entries: Entry[]; onClose:
           </tbody>
         </table>
       </div>
-    </Modal>
+    </>
   )
 }
