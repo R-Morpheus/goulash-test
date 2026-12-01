@@ -183,19 +183,41 @@ func TestConcurrentPurchaseWrites(t *testing.T) {
 		}
 	}
 	version := created[0].Candidates[0].Version
-	for i, note := range []string{"Первый", "Второй"} {
-		group.Go(func() {
-			_, errs[i] = s.UpdateCandidate(ctx, "owner", purchaseID, "supplier", CandidatePatch{Version: version, Note: &note})
-		})
+	first, firstPID := testSession(t, ctx, s)
+	second, secondPID := testSession(t, ctx, s)
+	lock, err := s.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
 	}
-	group.Wait()
-	firstWon := errs[0] == nil && errors.Is(errs[1], ErrCandidateConflict)
-	secondWon := errs[1] == nil && errors.Is(errs[0], ErrCandidateConflict)
-	if !firstWon && !secondWon {
-		t.Fatalf("expected one committed edit, one stale edit: %v", errs)
+	defer func() { _ = lock.Rollback(ctx) }()
+	if _, err := lock.Exec(ctx, `SELECT supplier_id FROM purchase_candidates
+		WHERE owner_key='owner' AND purchase_id=$1 AND supplier_id='supplier' FOR UPDATE`, purchaseID); err != nil {
+		t.Fatal(err)
+	}
+	// The first editor owns the parent lock. The second submits the same original version.
+	edit := func(writer Store, note string) <-chan error {
+		done := make(chan error, 1)
+		go func() {
+			_, err := writer.UpdateCandidate(ctx, "owner", purchaseID, "supplier", CandidatePatch{Version: version, Note: &note})
+			done <- err
+		}()
+		return done
+	}
+	firstEdit := edit(first, "Первый")
+	waitForBlock(t, ctx, s, firstPID, lock.Conn().PgConn().PID())
+	secondEdit := edit(second, "Второй")
+	waitForBlock(t, ctx, s, secondPID, firstPID)
+	if err := lock.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-firstEdit; err != nil {
+		t.Fatalf("first edit failed: %v", err)
+	}
+	if err := <-secondEdit; !errors.Is(err, ErrCandidateConflict) {
+		t.Fatalf("second edit must report stale version: %v", err)
 	}
 	detail, err := s.GetPurchase(ctx, "owner", purchaseID)
-	if err != nil || detail.Candidates[0].Version <= version || detail.Candidates[0].Note == "" {
+	if err != nil || len(detail.Candidates) != 1 || detail.Candidates[0].Version != version+1 || detail.Candidates[0].Note != "Первый" {
 		t.Fatalf("lost concurrent edit: %+v, %v", detail, err)
 	}
 }

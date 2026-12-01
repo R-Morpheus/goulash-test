@@ -14,12 +14,22 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-compose up -d --build --wait
+case "${1:-all}" in
+  all) compose up -d --build --wait ;;
+  race) compose up -d --wait db rabbitmq ;;
+  *) echo 'Usage: test-integration.sh [all|race]' >&2; exit 2 ;;
+esac
 pg_address=$(compose port db 5432)
-api_address=$(compose port api 8080)
 broker_address=$(compose port rabbitmq 5672)
 export TEST_AMQP_URL="amqp://goulash:$RABBITMQ_PASSWORD@$broker_address/"
 export TEST_DATABASE_URL="postgres://goulash:$POSTGRES_PASSWORD@$pg_address/goulash?sslmode=disable"
+if [ "${1:-all}" = race ]; then
+  go test -v -race -shuffle=on -cpu=1,4 -count="${RACE_COUNT:-5}" \
+    -run '^(TestConcurrent|TestInvalidSnapshotPreservesPreviousCatalog|TestDispatchFailedCommitDoesNotReportSuccess|TestDispatchWorkerResumesInterruptedJob)' \
+    ./internal/catalog ./internal/httpapi ./internal/jobs
+  exit 0
+fi
 make test-go
 E2E_DATABASE_URL="$TEST_DATABASE_URL" go test -tags=e2e -count=1 -run '^TestSeedBrowserCatalog$' ./internal/importer
+api_address=$(compose port api 8080)
 GOULASH_BASE_URL="http://$api_address" npm --prefix web run test:e2e -- --workers=3

@@ -1,4 +1,4 @@
-.PHONY: check lint lint-go lint-web test-web test-go test-integration fuzz
+.PHONY: check lint lint-go lint-web test-web test-go test-integration test-race fuzz
 
 check: lint test-web fuzz test-integration
 
@@ -27,3 +27,7 @@ fuzz:
 
 test-integration:
 	sh scripts/test-integration.sh
+
+RACE_COUNT ?= 5
+test-race:
+	RACE_COUNT=$(RACE_COUNT) sh scripts/test-integration.sh race

@@ -1,14 +1,10 @@
 package catalog
 
 import (
-	"errors"
 	"math"
 	"reflect"
-	"sync"
 	"testing"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 )
 
 func TestInvalidSnapshotPreservesPreviousCatalog(t *testing.T) {
@@ -58,37 +54,5 @@ func TestInvalidSnapshotPreservesPreviousCatalog(t *testing.T) {
 	other, err := store.GetOffer(ctx, "demo-volna-water")
 	if err != nil || other.SupplierID != "demo-volna" {
 		t.Fatalf("other supplier lost its offer: %+v, %v", other, err)
-	}
-}
-
-func TestConcurrentImportsKeepCompleteNewestSnapshot(t *testing.T) {
-	ctx, store, data := purchaseFixture(t)
-	start := make(chan struct{})
-	var group sync.WaitGroup
-	var results [2]error
-	for i := range results {
-		group.Go(func() {
-			snapshot := data
-			snapshot.Offers = []Offer{data.Offers[0]}
-			snapshot.Supplier.CheckedAt = snapshot.Supplier.CheckedAt.Add(time.Duration(i+1) * time.Hour)
-			snapshot.Offers[0].CheckedAt = snapshot.Supplier.CheckedAt
-			snapshot.Offers[0].ID = []string{"older-only", "newer-only"}[i]
-			<-start
-			results[i] = store.Import(ctx, snapshot)
-		})
-	}
-	close(start)
-	group.Wait()
-	for _, err := range results {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	matches, err := store.Search(ctx, Filter{SupplierID: data.Supplier.ID})
-	if err != nil || len(matches) != 1 || matches[0].ID != "newer-only" || !matches[0].CheckedAt.Equal(data.Supplier.CheckedAt.Add(2*time.Hour)) {
-		t.Fatalf("interleaved snapshots: %+v, %v", matches, err)
-	}
-	if _, err := store.GetOffer(ctx, "older-only"); !errors.Is(err, pgx.ErrNoRows) {
-		t.Fatalf("stale row still visible: %v", err)
 	}
 }

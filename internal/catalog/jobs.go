@@ -61,7 +61,10 @@ func (s Store) QueueDispatch(ctx context.Context, owner, id, supplierID, request
 		_, err = tx.Exec(ctx, `UPDATE purchases SET updated_at=clock_timestamp() WHERE owner_key=$1 AND id=$2`, owner, id)
 		return err
 	})
-	return job, err
+	if err != nil {
+		return nil, err
+	}
+	return job, nil
 }
 
 // PublishDispatch confirms the durable broker message before recording publication. A crash
@@ -86,7 +89,10 @@ func (s Store) PublishDispatch(ctx context.Context, publish func(context.Context
 		sent = err == nil
 		return err
 	})
-	return sent, err
+	if err != nil {
+		return false, err
+	}
+	return sent, nil
 }
 
 // A redelivered processing job resumes its original demo timer. Deleted/completed jobs need no work.
