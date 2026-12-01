@@ -11,7 +11,7 @@ type ModalProps = {
   children: ReactNode
 }
 
-function Modal({ title, subtitle, wide, onClose, children }: ModalProps) {
+export function Modal({ title, subtitle, wide, onClose, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   useEffect(() => {
@@ -143,7 +143,7 @@ const terms: Term[] = [
   { label: 'Проверено', value: ({ offer }) => formatDate(offer.checkedAt) },
 ]
 
-export function OfferDialog({ entry, onClose }: { entry: Entry; onClose: () => void }) {
+export function OfferDialog({ entry, onClose, onSave }: { entry: Entry; onClose: () => void; onSave?: () => void }) {
   const { offer } = entry
   return (
     <Modal title={supplierName(entry)} subtitle={offer.name} onClose={onClose}>
@@ -153,6 +153,7 @@ export function OfferDialog({ entry, onClose }: { entry: Entry; onClose: () => v
           <strong>{total(offer)}</strong>
           <p>{offer.quote ? rub(offer.quote.unitPriceKopecks) + ' за ' + unitLabel(offer.unit) + ' · без доставки' : offer.quoteReason}</p>
         </div>
+        {onSave && <button type="button" className="details-button save-offer-button" onClick={onSave}>Добавить в закупку</button>}
         <section className="om-section"><h3>Контакт поставщика</h3><Contact entry={entry} /></section>
         <section className="om-section">
           <h3>Условия предложения</h3>

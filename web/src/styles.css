@@ -137,3 +137,12 @@ button { background: transparent; border: 0; }
   .results-toolbar { flex-wrap: wrap; }
   .compare-check { font-size: .8rem; }
 }
+.card-footer { flex-wrap: wrap; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.save-offer-button { background: #eaf1e7; border-color: #c9dbc6; }
+@media (max-width: 550px) {
+  .header-inner { flex-wrap: wrap; gap: 2px 12px; padding-block: 9px 5px; }
+  .api-link { order: 1; min-height: 34px; min-width: 34px; }
+  .top-nav { order: 2; width: 100%; gap: 2px; }
+  .top-nav a, .top-nav button { min-height: 37px; }
+}

@@ -1,0 +1,68 @@
+import type { Offer, Supplier } from './types'
+
+export type PurchaseContext = { query: string; destination: string; quantity?: number; unit?: string }
+export type ContactStatus = 'new' | 'contacted' | 'awaiting_quote' | 'declined'
+export type PurchaseSummary = PurchaseContext & {
+  id: string
+  name: string
+  candidateCount: number
+  createdAt: string
+  updatedAt: string
+}
+export type Candidate = { supplier: Supplier; offer: Offer; note: string; status: ContactStatus; version: number }
+export type PurchaseDetail = PurchaseSummary & { candidates: Candidate[] }
+
+const root = '/api/v1/purchases'
+const purchaseURL = (id: string) => root + '/' + encodeURIComponent(id)
+const candidateURL = (id: string, supplierId: string) => purchaseURL(id) + '/candidates/' + encodeURIComponent(supplierId)
+
+export class PurchaseError extends Error {
+  constructor(public status: number) {
+    super({
+      400: 'Проверьте заполненные поля.',
+      404: 'Закупка или поставщик больше недоступны. Возможно, запись удалена в другой вкладке.',
+      409: 'Запись изменилась в другой вкладке.',
+    }[status] ?? 'Сервис закупок временно недоступен. Попробуйте ещё раз.')
+  }
+}
+
+async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!response.ok) throw new PurchaseError(response.status)
+  if (response.status === 204) return undefined as T
+  return response.json()
+}
+
+// Share the first in-flight request so simultaneous mounts use one anonymous session.
+let pendingList: Promise<PurchaseSummary[]> | undefined
+let initialized = false
+const readList = () => request<{ items: PurchaseSummary[] }>(root)
+export function listPurchases() {
+  pendingList ??= (async () => {
+    const data = !initialized && navigator.locks
+      ? await navigator.locks.request('goulash-purchase-session', readList)
+      : await readList()
+    initialized = true
+    return data.items
+  })().finally(() => { pendingList = undefined })
+  return pendingList
+}
+
+export const getPurchase = (id: string) => request<PurchaseDetail>(purchaseURL(id))
+export const createPurchase = (data: PurchaseContext & { id: string; name: string; offerId: string }) =>
+  request<PurchaseDetail>(root, 'POST', { ...data, unit: data.quantity === undefined ? undefined : data.unit })
+export const addCandidate = (id: string, supplierId: string, offerId: string) =>
+  request<Candidate>(candidateURL(id, supplierId), 'PUT', { offerId })
+export const updateCandidate = (id: string, supplierId: string, data: { version: number; status?: ContactStatus; note?: string }) =>
+  request<Candidate>(candidateURL(id, supplierId), 'PATCH', data)
+export const removeCandidate = (id: string, supplierId: string) => request<void>(candidateURL(id, supplierId), 'DELETE')
+export const removePurchase = (id: string) => request<void>(purchaseURL(id), 'DELETE')
+
+export const errorText = (error: unknown) =>
+  error instanceof PurchaseError ? error.message : 'Не удалось связаться с сервисом. Проверьте соединение и повторите попытку.'

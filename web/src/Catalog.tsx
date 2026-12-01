@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { CalendarDays, Check, ChevronDown, Columns3, ExternalLink, LoaderCircle, MapPin, Search, SearchX, Truck } from 'lucide-react';
+import { BookmarkPlus, CalendarDays, Check, ChevronDown, Columns3, ExternalLink, LoaderCircle, MapPin, Search, SearchX, Truck } from 'lucide-react';
 import { searchCatalog } from './api';
 import { CompareDialog, OfferDialog } from './Dialogs';
 import { formatDate, rub, supplierName, unitLabel } from './types';
 import type { Entry, Unit } from './types';
+import type { PurchaseContext } from './purchaseApi';
 
 interface Filters {
   q: string;
@@ -53,8 +54,8 @@ function queryString(filters: Filters) {
   return params.toString();
 }
 
-function OfferCard({ entry, checked, limitReached, onToggle, onDetails }: {
-  entry: Entry; checked: boolean; limitReached: boolean; onToggle: () => void; onDetails: () => void;
+function OfferCard({ entry, checked, limitReached, onToggle, onDetails, onSave }: {
+  entry: Entry; checked: boolean; limitReached: boolean; onToggle: () => void; onDetails: () => void; onSave: () => void;
 }) {
   const { offer, supplier } = entry;
   const name = supplierName(entry);
@@ -95,16 +96,21 @@ function OfferCard({ entry, checked, limitReached, onToggle, onDetails }: {
           <a className="offer-source" href={offer.sourceUrl} target="_blank" rel="noreferrer">Источник <ExternalLink size={13} aria-hidden="true" /></a>
           <span className="checked-date"><CalendarDays size={13} aria-hidden="true" /> Проверено {formatDate(offer.checkedAt)}</span>
         </div>
-        <button type="button" className="details-button" onClick={onDetails}>Подробнее</button>
+        <div className="card-actions">
+          <button type="button" className="details-button" onClick={onDetails}>Подробнее</button>
+          <button type="button" className="details-button save-offer-button" onClick={onSave} aria-label="Добавить в закупку">
+            <BookmarkPlus size={16} aria-hidden />В закупку
+          </button>
+        </div>
       </div>
     </article>
   );
 }
 
-type Props = { onSelectionCountChange: (count: number) => void; compareRequest: number };
+type Props = { onSelectionCountChange: (count: number) => void; compareRequest: number; onSave: (entry: Entry, context: PurchaseContext) => void };
 type Loaded = { key: string; entries: Entry[]; failed?: boolean };
 
-export default function Catalog({ onSelectionCountChange, compareRequest }: Props) {
+export default function Catalog({ onSelectionCountChange, compareRequest, onSave }: Props) {
   const [applied, setApplied] = useState(readFilters);
   const [draft, setDraft] = useState(applied);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -166,6 +172,15 @@ export default function Catalog({ onSelectionCountChange, compareRequest }: Prop
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     apply(draft);
+  }
+
+  function save(entry: Entry) {
+    setDetail(null);
+    onSave(entry, {
+      query: applied.q.trim(),
+      destination: applied.destination,
+      ...(applied.quantity ? { quantity: Number(applied.quantity), unit: applied.unit } : {}),
+    });
   }
 
   function toggle(id: string) {
@@ -233,7 +248,7 @@ export default function Catalog({ onSelectionCountChange, compareRequest }: Prop
         ) : entries.length ? (
           <div className="offers-grid">{entries.map(entry =>
             <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} limitReached={selected.length >= 4}
-              onToggle={() => toggle(entry.offer.id)} onDetails={() => setDetail(entry)} />)}</div>
+              onToggle={() => toggle(entry.offer.id)} onDetails={() => setDetail(entry)} onSave={() => save(entry)} />)}</div>
         ) : (
           <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Предложений не найдено</h3>
             <p>Попробуйте другое название товара или посмотрите предложения по всем направлениям.</p>
@@ -241,7 +256,7 @@ export default function Catalog({ onSelectionCountChange, compareRequest }: Prop
         )}
         {selected.length === 4 && <p className="selection-limit" role="status"><Check size={15} aria-hidden="true" /> Выбраны четыре предложения. Снимите отметку, чтобы добавить другое.</p>}
       </section>
-      {detail && <OfferDialog entry={detail} onClose={() => setDetail(null)} />}
+      {detail && <OfferDialog entry={detail} onClose={() => setDetail(null)} onSave={() => save(detail)} />}
       {comparing && compared.length >= 2 && <CompareDialog entries={compared} onClose={() => setComparing(false)} />}
     </div>
   );

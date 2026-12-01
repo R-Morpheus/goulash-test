@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { ArrowLeft, ArrowRight, Check, ChevronRight, FolderOpen, Trash2 } from 'lucide-react'
+import { Modal } from './Dialogs'
+import { CandidateEditor } from './PurchaseCandidate'
+import {
+  addCandidate, createPurchase, errorText, getPurchase, listPurchases, removeCandidate, removePurchase,
+  type Candidate, type PurchaseContext, type PurchaseDetail,
+} from './purchaseApi'
+import { contextSummary } from './purchaseText'
+import { formatDate, supplierName, type Entry } from './types'
+import './purchases.css'
+
+function useLoad<T>(loader: () => Promise<T>) {
+  const [data, setData] = useState<T | null>(null)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    let current = true
+    setError('')
+    loader().then(result => {
+      if (current) setData(result)
+    }).catch(cause => {
+      if (current) setError(errorText(cause))
+    })
+    return () => { current = false }
+  }, [loader, attempt])
+  return { data, setData, error, retry: () => setAttempt(n => n + 1) }
+}
+
+function Loading({ error, retry }: { error: string; retry: () => void }) {
+  if (error) return <div className="pu-load"><p role="alert">{error}</p><button className="pu-btn" onClick={retry}>Повторить загрузку</button></div>
+  return <p className="pu-muted" role="status">Загружаем закупки…</p>
+}
+
+function clientUUID() {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  bytes[6] = (bytes[6] & 15) | 64
+  bytes[8] = (bytes[8] & 63) | 128
+  const hex = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('')
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
+}
+
+export function SavePurchaseDialog({ entry, context, onClose, onOpen }: {
+  entry: Entry; context: PurchaseContext; onClose: () => void; onOpen: (id: string) => void
+}) {
+  const { data: purchases, error: loadError, retry } = useLoad(listPurchases)
+  const summary = contextSummary(context) || entry.offer.name
+  const [name, setName] = useState(summary.slice(0, 120))
+  const [target, setTarget] = useState('new')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [saved, setSaved] = useState<{ id: string; name: string } | null>(null)
+  const requestId = useRef<{ name: string; id: string } | null>(null)
+  const openButton = useRef<HTMLButtonElement>(null)
+  const selected = purchases?.find(item => item.id === target)
+  useEffect(() => { if (saved) openButton.current?.focus() }, [saved])
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (busy || !purchases) return
+    setError('')
+    setBusy(true)
+    try {
+      if (target === 'new') {
+        const title = name.trim()
+        if (!title) { setError('Введите название закупки.'); return }
+        if (requestId.current?.name !== title) requestId.current = { id: clientUUID(), name: title }
+        const purchase = await createPurchase({ ...context, name: title, id: requestId.current.id, offerId: entry.offer.id })
+        setSaved({ id: purchase.id, name: purchase.name })
+      } else if (selected) {
+        await addCandidate(selected.id, entry.offer.supplierId, entry.offer.id)
+        setSaved({ id: selected.id, name: selected.name })
+      }
+    } catch (cause) {
+      setError(errorText(cause))
+    } finally { setBusy(false) }
+  }
+  return <Modal title="Сохранить в закупку" subtitle={supplierName(entry) + ' · ' + entry.offer.name} onClose={() => { if (!busy) onClose() }}>
+    <div className="om-body pu-dialog-body">
+      {saved ? <>
+        <div className="pu-saved" role="status"><Check size={19} aria-hidden />Предложение сохранено</div>
+        <p>Закупка «{saved.name}»</p>
+        <div className="pu-actions">
+          <button ref={openButton} className="pu-btn pu-primary" onClick={() => onOpen(saved.id)}>Открыть закупку<ArrowRight size={16} aria-hidden /></button>
+          <button className="pu-btn" onClick={onClose}>Продолжить поиск</button>
+        </div>
+      </> : !purchases ? <Loading error={loadError} retry={retry} /> : <form onSubmit={save} className="pu-form">
+        <label className="pu-field">Куда сохранить
+          <select value={target} onChange={event => { setTarget(event.target.value); setError('') }} disabled={busy}>
+            <option value="new">Новая закупка</option>
+            {purchases.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        {selected && <p className="pu-context">В закупке сохраняется одно предложение на поставщика. Если он уже добавлен, новый товар заменит прежний. Заметка и статус сохранятся.</p>}
+        {target === 'new' && <label className="pu-field">Название закупки
+          <input required maxLength={120} value={name} onChange={event => setName(event.target.value)} disabled={busy} />
+        </label>}
+        <p className="pu-context">Параметры закупки · {selected ? contextSummary(selected) || 'Без условий поиска' : summary}</p>
+        {error && <p className="pu-error" role="alert">{error}</p>}
+        <div className="pu-actions"><button className="pu-btn pu-primary" disabled={busy || (target === 'new' && !name.trim())}>{busy ? 'Сохраняем…' : 'Сохранить'}</button>
+          <button type="button" className="pu-btn" onClick={onClose} disabled={busy}>Отмена</button>
+        </div>
+      </form>}
+    </div>
+  </Modal>
+}
+
+const forms = new Intl.PluralRules('ru')
+function candidateCount(count: number) {
+  const names: Record<string, string> = { one: 'поставщик', few: 'поставщика', many: 'поставщиков' }
+  return count + ' ' + (names[forms.select(count)] ?? 'поставщиков')
+}
+
+function PurchaseList({ onOpen }: { onOpen: (id: string) => void }) {
+  const { data, error, retry } = useLoad(listPurchases)
+  return <>
+    <div className="pu-title"><div><h1>Мои закупки</h1><p>Закупки доступны в этом браузере, пока сохранены файлы cookie сайта.</p></div></div>
+    {!data ? <Loading error={error} retry={retry} /> : data.length ? <ul className="pu-list">
+      {data.map(p => <li key={p.id}><button type="button" className="pu-list-item" aria-label={p.name} onClick={() => onOpen(p.id)}>
+        <span className="pu-folder"><FolderOpen size={22} aria-hidden /></span>
+        <span className="pu-list-main"><strong>{p.name}</strong><small>{contextSummary(p) || 'Без условий поиска'}</small></span>
+        <span className="pu-list-meta">{candidateCount(p.candidateCount)}<small>Обновлено {formatDate(p.updatedAt)}</small></span>
+        <ChevronRight className="pu-chevron" size={18} aria-hidden />
+      </button></li>)}
+    </ul> : <div className="pu-empty"><FolderOpen size={28} aria-hidden /><h2>Пока нет закупок</h2>
+      <p>Откройте каталог и сохраните предложение в новую закупку. Здесь появятся выбранные поставщики и ваши заметки.</p>
+      <a className="pu-btn pu-primary" href="#catalog">Перейти в каталог<ArrowRight size={16} aria-hidden /></a>
+    </div>}
+  </>
+}
+
+function PurchasePage({ id, onOpen }: { id: string; onOpen: (id: string | null) => void }) {
+  const loader = useCallback(async () => { await listPurchases(); return getPurchase(id) }, [id])
+  const { data, setData, error, retry } = useLoad<PurchaseDetail>(loader)
+  const [toDelete, setToDelete] = useState<'purchase' | Candidate | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const [message, setMessage] = useState('')
+  function confirmDelete(item: 'purchase' | Candidate) { setDeleteError(''); setToDelete(item) }
+  async function performDelete() {
+    if (!toDelete || deleting) return
+    setDeleting(true)
+    setDeleteError('')
+    try {
+      if (toDelete === 'purchase') { await removePurchase(id); onOpen(null); return }
+      await removeCandidate(id, toDelete.supplier.id)
+      setData(current => {
+        if (!current) return current
+        const candidates = current.candidates.filter(c => c.supplier.id !== toDelete.supplier.id)
+        return { ...current, candidates, candidateCount: candidates.length }
+      })
+      setMessage('Поставщик «' + toDelete.supplier.name + '» убран из закупки.')
+      setToDelete(null)
+    } catch (cause) { setDeleteError(errorText(cause)) }
+    finally { setDeleting(false) }
+  }
+  return <>
+    <button className="pu-back" onClick={() => onOpen(null)}><ArrowLeft size={16} aria-hidden />Все закупки</button>
+    {!data ? <Loading error={error} retry={retry} /> : <>
+      <div className="pu-title"><div><h1>{data.name}</h1>
+        <p>{[contextSummary(data), candidateCount(data.candidateCount)].filter(Boolean).join(' · ')}</p>
+      </div><button className="pu-btn pu-danger" onClick={() => confirmDelete('purchase')}><Trash2 size={15} aria-hidden />Удалить закупку</button></div>
+      {message && <p className="pu-saved" role="status">{message}</p>}
+      {data.candidates.length ? <div className="pu-candidates">{data.candidates.map(c =>
+        <CandidateEditor key={c.supplier.id} candidate={c} purchase={data} onRemove={() => confirmDelete(c)} />
+      )}</div> : <div className="pu-empty"><FolderOpen size={28} aria-hidden /><h2>В закупке пока нет поставщиков</h2>
+        <p>Сохраните подходящее предложение из каталога в эту закупку.</p><a className="pu-btn" href="#catalog">Перейти в каталог</a></div>}
+      {toDelete && <Modal title={toDelete === 'purchase' ? 'Удалить закупку?' : 'Убрать поставщика?'} onClose={() => { if (!deleting) setToDelete(null) }}>
+        <div className="om-body pu-dialog-body">
+          <p>{toDelete === 'purchase' ? 'Закупка «' + data.name + '» будет удалена вместе со всеми контактными статусами и заметками.' :
+            'Поставщик «' + toDelete.supplier.name + '» и ваша заметка о нём будут удалены из этой закупки.'}</p>
+          {deleteError && <p className="pu-error" role="alert">{deleteError}</p>}
+          <div className="pu-actions"><button className="pu-btn" onClick={() => setToDelete(null)} disabled={deleting}>Отмена</button>
+            <button className="pu-btn pu-danger-solid" onClick={performDelete} disabled={deleting}>{toDelete === 'purchase' ? 'Удалить закупку' : 'Убрать поставщика'}</button></div>
+        </div>
+      </Modal>}
+    </>}
+  </>
+}
+
+export function Purchases({ id, onOpen }: { id: string | null; onOpen: (id: string | null) => void }) {
+  return <section className="pu-workspace" id="purchases">{id
+    ? <PurchasePage key={id} id={id} onOpen={onOpen} /> : <PurchaseList onOpen={onOpen} />}</section>
+}
