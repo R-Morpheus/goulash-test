@@ -1,0 +1,58 @@
+import { expect, test } from '@playwright/test';
+
+test('город из справочника применяется кнопкой поиска и сохраняется в ссылке вместе с регионом', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('goulash.delivery-city', 'kazan'));
+  await page.goto('/?q=вода&quantity=20&unit=l#catalog');
+  const form = page.getByRole('search');
+  const city = form.getByRole('combobox', { name: 'Куда доставить' });
+  const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Волна и зерно' }) });
+  await expect(card).toContainText('Доставка · Казань');
+  await city.click();
+  await city.fill('Кировск');
+  const rows = form.getByRole('listbox', { name: 'Города доставки' });
+  await expect(rows.getByRole('option', { name: 'Кировск, Мурманская область', exact: true })).toBeVisible();
+  await rows.getByRole('option', { name: 'Кировск, Ленинградская область', exact: true }).click();
+  await expect(city).toHaveText('Кировск, Ленинградская область');
+  await expect(city).toBeFocused();
+  await expect(card).toContainText('Доставка · Казань');
+  expect(new URL(page.url()).searchParams.has('destination')).toBe(false);
+  await form.getByRole('button', { name: 'Найти', exact: true }).click();
+  await expect(card).toContainText('Доставка · Кировск, Ленинградская область');
+  await expect(page.getByRole('button', { name: 'Место доставки: Казань' })).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('destination')).toMatch(/^city-/);
+  await page.reload();
+  await expect(city).toHaveText('Кировск, Ленинградская область');
+  await expect(card).toContainText('Доставка · Кировск, Ленинградская область');
+});
+
+test('на телефоне фильтр города поддерживает клавиатуру, закрытие, пустой результат и все направления', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/?q=вода&destination=kazan&unit=l&quantity=20#catalog');
+  const form = page.getByRole('search');
+  const city = form.getByRole('combobox', { name: 'Куда доставить' });
+  await city.focus();
+  await city.press('ArrowDown');
+  await expect(city).toBeFocused();
+  await city.fill('несуществующийгород');
+  await expect(form.getByRole('status')).toHaveText('Город не найден');
+  await city.press('Enter');
+  await expect(city).toHaveAttribute('aria-expanded', 'true');
+  await city.press('Escape');
+  await expect(city).toHaveText('Казань');
+  await expect(city).toBeFocused();
+  await city.click();
+  await city.fill('Кировск');
+  const options = form.getByRole('option');
+  const second = await options.nth(1).innerText();
+  await city.press('ArrowDown');
+  await city.press('Enter');
+  await expect(city).toHaveText(second);
+  await city.click();
+  await expect(form.getByRole('option', { name: 'Россия', exact: true })).toBeVisible();
+  const box = await form.getByRole('listbox').boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+  await form.getByRole('option', { name: 'Все направления' }).click();
+  await form.getByRole('button', { name: 'Найти', exact: true }).click();
+  expect(new URL(page.url()).searchParams.get('destination')).toBe('');
+});

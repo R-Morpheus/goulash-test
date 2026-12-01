@@ -1,0 +1,6 @@
+.city-filter { position: relative; }
+.city-filter .city-filter-popup { position: absolute; inset-inline: 0; top: calc(100% + 4px); font-weight: 450; }
+.city-filter-popup[data-above=true] { top: auto; bottom: calc(100% + 4px); }
+.city-filter-popup [role=option] { min-height: 44px; overflow-wrap: anywhere; }
+.city-filter-popup [role=option]:hover { background: #edf2eb; }
+.city-filter-empty { margin: 0; padding: 10px; color: var(--muted); font-weight: 450; }

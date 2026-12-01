@@ -4,7 +4,7 @@ import { useCatalogResults } from './useCatalogResults';
 import { rememberSearch } from './recentSearches';
 import { CompareDialog } from '../offers/CompareDialog';
 import { OfferDialog } from '../offers/OfferDialog';
-import { cityOptions } from '../location/destinations';
+import { DestinationFilter } from '../location/DestinationFilter';
 import { units, type Entry, type SearchContext } from '../offers/model';
 import { SelectMenu } from '../ui/SelectMenu';
 import { allProducts, examples, queryString, readFilters, type Filters } from './filters';
@@ -115,7 +115,7 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
                 onChange={e => setDraft({ ...draft, q: e.target.value, category: '' })} /></span>
           </label>
           <div className="search-field city-field"><span>Куда доставить</span>
-            <SelectMenu label="Куда доставить" value={draft.destination ?? preferredCity} options={cityOptions(draft.destination, preferredCity)}
+            <DestinationFilter value={draft.destination ?? preferredCity} preferredCity={preferredCity}
               onChange={destination => setDraft({ ...draft, destination })} />
           </div>
           <label className="search-field volume-field">
