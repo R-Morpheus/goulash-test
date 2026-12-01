@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"goulash-test/internal/catalog"
+	"goulash-test/internal/pricing"
 	"goulash-test/internal/testutil/testpostgres"
 )
 
@@ -38,7 +39,7 @@ func getCatalogJSON(t *testing.T, handler http.Handler, path string, status int,
 func TestCatalogHTTPWithPostgres(t *testing.T) {
 	handler, store := databaseAPI(t)
 	type page struct {
-		Items     []searchItem                `json:"items"`
+		Items     []pricing.EvaluatedOffer    `json:"items"`
 		Suppliers map[string]catalog.Supplier `json:"suppliers"`
 	}
 	var search page
@@ -157,7 +158,7 @@ func TestPurchaseHTTPWorkflowWithPostgres(t *testing.T) {
 		t.Fatalf("lost edit after stale request: %+v", purchase.Candidates)
 	}
 	var comparison struct {
-		Items []comparisonItem `json:"items"`
+		Items []pricing.ComparisonItem `json:"items"`
 	}
 	compare := request("GET", path+"/comparison", "", 200)
 	if err := json.Unmarshal(compare.Body.Bytes(), &comparison); err != nil {

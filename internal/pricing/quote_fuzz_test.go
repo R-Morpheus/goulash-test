@@ -1,4 +1,4 @@
-package httpapi
+package pricing
 
 import (
 	"math/big"

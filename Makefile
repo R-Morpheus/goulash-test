@@ -22,7 +22,7 @@ test-go:
 
 FUZZTIME ?= 3s
 fuzz:
-	go test ./internal/httpapi -run '^$$' -fuzz '^FuzzQuoteTiers$$' -fuzztime=$(FUZZTIME) -parallel=2
+	go test ./internal/pricing -run '^$$' -fuzz '^FuzzQuoteTiers$$' -fuzztime=$(FUZZTIME) -parallel=2
 	go test ./internal/importer -run '^$$' -fuzz '^FuzzRublePriceRoundTrip$$' -fuzztime=$(FUZZTIME) -parallel=2
 
 test-integration:

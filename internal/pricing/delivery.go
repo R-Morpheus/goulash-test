@@ -1,4 +1,4 @@
-package httpapi
+package pricing
 
 import (
 	"math"
@@ -7,7 +7,7 @@ import (
 	"goulash-test/internal/geo"
 )
 
-type deliveryEstimate struct {
+type DeliveryEstimate struct {
 	FromCity                 string `json:"fromCity"`
 	ToCity                   string `json:"toCity"`
 	CostKopecks              int64  `json:"costKopecks"`
@@ -47,17 +47,17 @@ func demoTariff(from, to geo.City) (transitTariff, *int) {
 	return transitTariff{30000 + 125*int64(km), minDays, minDays + 2}, &km
 }
 
-func estimateDelivery(profile *catalog.SupplierProfile, destination string, offer catalog.Offer, quantity int64, unit string, price *quote) *deliveryEstimate {
+func estimateDelivery(profile *catalog.SupplierProfile, offer catalog.Offer, lot Lot, price *Quote) *DeliveryEstimate {
 	if profile == nil || !profile.Demo || profile.DispatchDays < 0 {
 		return nil
 	}
 	from, fromOK := geo.Lookup(profile.WarehouseCity)
-	to, toOK := geo.Lookup(destination)
-	rate, ok := demoUnitRates[unit]
-	if !ok || !fromOK || !toOK || quantity < 1 || quantity > 1_000_000 || offer.Unit != unit {
+	to, toOK := geo.Lookup(lot.Destination)
+	rate, ok := demoUnitRates[lot.Unit]
+	if !ok || !fromOK || !toOK || lot.Quantity < 1 || lot.Quantity > 1_000_000 || offer.Unit != lot.Unit {
 		return nil
 	}
-	if offer.PackQuantity > 0 && quantity%offer.PackQuantity != 0 {
+	if offer.PackQuantity > 0 && lot.Quantity%offer.PackQuantity != 0 {
 		return nil
 	}
 
@@ -65,8 +65,8 @@ func estimateDelivery(profile *catalog.SupplierProfile, destination string, offe
 	if profile.DispatchDays > math.MaxInt-tariff.maxDays {
 		return nil
 	}
-	cost := tariff.baseKopecks + quantity*rate
-	result := &deliveryEstimate{
+	cost := tariff.baseKopecks + lot.Quantity*rate
+	result := &DeliveryEstimate{
 		FromCity: from.ID, ToCity: to.ID, CostKopecks: cost,
 		MinDays: profile.DispatchDays + tariff.minDays, MaxDays: profile.DispatchDays + tariff.maxDays,
 		Estimated: true,

@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"goulash-test/internal/catalog"
+	"goulash-test/internal/pricing"
 )
 
 const purchasePath = "/api/v1/purchases"
@@ -125,15 +126,19 @@ func (api purchaseAPI) list(w http.ResponseWriter, r *http.Request) {
 }
 
 type candidateResponse struct {
-	Supplier catalog.Supplier `json:"supplier"`
-	Offer    searchItem       `json:"offer"`
-	Status   string           `json:"status"`
-	Note     string           `json:"note"`
-	Version  int64            `json:"version"`
+	Supplier catalog.Supplier       `json:"supplier"`
+	Offer    pricing.EvaluatedOffer `json:"offer"`
+	Status   string                 `json:"status"`
+	Note     string                 `json:"note"`
+	Version  int64                  `json:"version"`
 }
 
 func candidateView(c catalog.Candidate, quantity int64, unit, destination string) candidateResponse {
-	return candidateResponse{c.Supplier, offerView(c.Offer, c.Supplier, quantity, unit, destination), c.Status, c.Note, c.Version}
+	lot := pricing.Lot{Quantity: quantity, Unit: unit, Destination: destination}
+	return candidateResponse{
+		Supplier: c.Supplier, Offer: pricing.Evaluate(c.Offer, c.Supplier, lot),
+		Status: c.Status, Note: c.Note, Version: c.Version,
+	}
 }
 
 func writePurchase(w http.ResponseWriter, status int, p catalog.PurchaseDetail) {
@@ -230,7 +235,7 @@ func (api purchaseAPI) create(w http.ResponseWriter, r *http.Request) {
 	case !validText(input.Destination, 160) || !catalog.SupportsDestination(input.Destination):
 		writeError(w, http.StatusBadRequest, "unsupported destination, provide a city ID from the directory, a unique city name or RU")
 		return
-	case (quantity == nil && input.Unit != "") || (quantity != nil && (*quantity < 1 || *quantity > 1_000_000 || !supportedUnit(input.Unit))):
+	case (quantity == nil && input.Unit != "") || (quantity != nil && (*quantity < 1 || *quantity > 1_000_000 || !pricing.SupportsUnit(input.Unit))):
 		writeError(w, http.StatusBadRequest, "provide quantity from 1 to 1000000 together with unit kg, l, pcs or pack-50g")
 		return
 	case id != nil && !validUUID(*id):
