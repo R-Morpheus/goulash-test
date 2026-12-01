@@ -1,0 +1,37 @@
+name: goulash-test
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: goulash
+      POSTGRES_USER: goulash
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-goulash-local}
+    volumes:
+      - catalog-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "goulash", "-d", "goulash"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  api:
+    build: .
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: goulash
+      PGUSER: goulash
+      PGPASSWORD: ${POSTGRES_PASSWORD:-goulash-local}
+      PGSSLMODE: disable
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${GOULASH_PORT:-18084}:8080"
+    healthcheck:
+      test: ["CMD", "/goulash", "healthcheck"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+volumes:
+  catalog-data:
