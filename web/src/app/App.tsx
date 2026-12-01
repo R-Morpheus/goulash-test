@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, ChartNoAxesColumn, CirclePlay, CookingPot, FolderOpen, LayoutGrid } from 'lucide-react';
+import { ChartNoAxesColumn, CirclePlay, CookingPot, FolderOpen, LayoutGrid } from 'lucide-react';
 import Catalog from '../catalog/Catalog';
 import { CatalogTour } from '../catalog/CatalogTour';
 import { catalogTourSteps } from '../catalog/catalogTourSteps';
@@ -85,7 +85,7 @@ export function App() {
         event.preventDefault();
         document.getElementById('workspace')?.focus();
       }}>Перейти к содержимому</a>
-      <header className="site-header">
+      <header id="catalog" className="site-header">
         <div className="page-width header-inner">
           <a className="brand" href="/" aria-label="Goulash, главная">
             <span className="brand-symbol"><CookingPot size={23} strokeWidth={2.2} aria-hidden /></span>
@@ -103,7 +103,6 @@ export function App() {
             </button>}
           </nav>
           <DeliveryLocation location={location} />
-          <a className="api-link" href="/docs/" aria-label="Документация API"><BookOpen size={16} aria-hidden /><span>Документация API</span></a>
         </div>
       </header>
       <main id="workspace" className="page-width workspace" tabIndex={-1}>

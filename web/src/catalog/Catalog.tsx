@@ -105,7 +105,7 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
   }
 
   return (
-    <div className="catalog" id="catalog">
+    <div className="catalog">
       <section className="search-panel" aria-label="Поиск по каталогу">
         <form className="search-form" onSubmit={submit} role="search">
           <label className="search-field query-field">
