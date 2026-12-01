@@ -1,0 +1,248 @@
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { CalendarDays, Check, ChevronDown, Columns3, ExternalLink, LoaderCircle, MapPin, Search, SearchX, Truck } from 'lucide-react';
+import { searchCatalog } from './api';
+import { CompareDialog, OfferDialog } from './Dialogs';
+import { formatDate, rub, supplierName, unitLabel } from './types';
+import type { Entry, Unit } from './types';
+
+interface Filters {
+  q: string;
+  destination: string;
+  quantity: string;
+  unit: Unit;
+  category: string;
+}
+
+const initial: Filters = { q: 'какао', destination: 'kazan', quantity: '10', unit: 'kg', category: '' };
+const cities = [
+  ['', 'Все направления'], ['kazan', 'Казань'], ['moscow', 'Москва'],
+  ['saint-petersburg', 'Санкт-Петербург'], ['RU', 'Россия'],
+] as const;
+const examples: { label: string; filters: Filters }[] = [
+  { label: 'Какао-порошок', filters: initial },
+  { label: 'Белый кунжут', filters: { ...initial, q: 'кунжут белый', destination: 'moscow', quantity: '2' } },
+  { label: 'Ваниль', filters: { ...initial, q: 'ваниль', destination: 'saint-petersburg', quantity: '2', unit: 'pack-50g' } },
+  { label: 'Все ингредиенты', filters: { q: '', destination: '', quantity: '', unit: 'kg', category: 'bakery-ingredients' } },
+];
+
+function readFilters(): Filters {
+  const params = new URLSearchParams(window.location.search);
+  if (!['q', 'destination', 'quantity', 'unit', 'category'].some(key => params.has(key))) return initial;
+  const place = (params.get('destination') ?? '').toLocaleLowerCase('ru');
+  const destination = cities.find(([id, name]) => id.toLowerCase() === place || name.toLocaleLowerCase('ru') === place);
+  const quantity = params.get('quantity') ?? '';
+  return {
+    q: (params.get('q') ?? '').slice(0, 160),
+    destination: destination?.[0] ?? '',
+    quantity: /^\d+$/.test(quantity) && Number(quantity) >= 1 && Number(quantity) <= 1_000_000 ? String(Number(quantity)) : '',
+    unit: params.get('unit') === 'pack-50g' ? 'pack-50g' : 'kg',
+    category: params.get('category') === 'bakery-ingredients' ? 'bakery-ingredients' : '',
+  };
+}
+
+function queryString(filters: Filters) {
+  // Keep q even when blank so a shared full-catalog URL differs from the opening example.
+  const params = new URLSearchParams({ q: filters.q.trim() });
+  if (filters.destination) params.set('destination', filters.destination);
+  if (filters.category) params.set('category', filters.category);
+  if (filters.quantity) {
+    params.set('quantity', filters.quantity);
+    params.set('unit', filters.unit);
+  }
+  return params.toString();
+}
+
+function OfferCard({ entry, checked, limitReached, onToggle, onDetails }: {
+  entry: Entry; checked: boolean; limitReached: boolean; onToggle: () => void; onDetails: () => void;
+}) {
+  const { offer, supplier } = entry;
+  const name = supplierName(entry);
+  const firstTier = offer.prices.reduce<(typeof offer.prices)[number] | undefined>(
+    (first, tier) => !first || tier.minQuantity < first.minQuantity ? tier : first, undefined,
+  );
+  const unit = unitLabel(offer.unit);
+  const quote = offer.quote;
+  const reference = !quote && !offer.quoteReason && firstTier;
+  const amount = quote ? rub(quote.totalKopecks) : reference ? rub(reference.unitPriceKopecks) : 'Уточнить цену';
+  const initials = name.replace(/^Компания\s+|[«»]/g, '').trim().slice(0, 1).toLocaleUpperCase('ru');
+  return (
+    <article className={`offer-card${checked ? ' is-selected' : ''}`}>
+      <div className="card-top">
+        <div className="supplier-identity">
+          <span className="supplier-mark" data-supplier={offer.supplierId} aria-hidden="true">{initials}</span>
+          <span className="supplier-name">{name}</span>
+        </div>
+        <label className="compare-check" title={limitReached && !checked ? 'Можно сравнить до четырёх предложений' : undefined}>
+          <input type="checkbox" checked={checked} disabled={limitReached && !checked} onChange={onToggle}
+            aria-label={`В сравнение: ${name}, ${offer.name}`} />
+          <span>В сравнение</span>
+        </label>
+      </div>
+      <h3 className="offer-name">{offer.name}</h3>
+      <div className="price-block">
+        <span className="price-label">{quote ? `За ${quote.quantity} ${unit} · без доставки` : reference ? `Цена за ${unit}` : 'Стоимость партии'}</span>
+        <strong className={`offer-price${!quote && !reference ? ' is-unknown' : ''}`}>{amount}</strong>
+        {quote && <span className="unit-price">{rub(quote.unitPriceKopecks)} / {unit}</span>}
+        {reference && <span className="unit-price">при заказе от {reference.minQuantity} {unit}</span>}
+        {offer.quoteReason && <span className="quote-reason">{offer.quoteReason}</span>}
+      </div>
+      <div className="delivery-line"><Truck size={16} aria-hidden="true" />
+        {supplier?.deliveryScope === 'RU' ? 'Доставка по России' : 'Доставку нужно уточнить'}
+      </div>
+      <div className="card-footer">
+        <div className="source-meta">
+          <a className="offer-source" href={offer.sourceUrl} target="_blank" rel="noreferrer">Источник <ExternalLink size={13} aria-hidden="true" /></a>
+          <span className="checked-date"><CalendarDays size={13} aria-hidden="true" /> Проверено {formatDate(offer.checkedAt)}</span>
+        </div>
+        <button type="button" className="details-button" onClick={onDetails}>Подробнее</button>
+      </div>
+    </article>
+  );
+}
+
+type Props = { onSelectionCountChange: (count: number) => void; compareRequest: number };
+type Loaded = { key: string; entries: Entry[]; failed?: boolean };
+
+export default function Catalog({ onSelectionCountChange, compareRequest }: Props) {
+  const [applied, setApplied] = useState(readFilters);
+  const [draft, setDraft] = useState(applied);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [detail, setDetail] = useState<Entry | null>(null);
+  const [comparing, setComparing] = useState(false);
+  const previousRequest = useRef(compareRequest);
+  const query = queryString(applied);
+
+  useEffect(() => {
+    function restore() {
+      const restored = readFilters();
+      if (queryString(restored) === query) return;
+      setDraft(restored);
+      setApplied(restored);
+      setSelected([]);
+      setDetail(null);
+      setComparing(false);
+    }
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, [query]);
+
+  useEffect(() => {
+    const request = new AbortController();
+    setLoaded(null);
+    searchCatalog(query, request.signal).then(entries => {
+      if (!request.signal.aborted) setLoaded({ key: query, entries });
+    }).catch(() => {
+      if (!request.signal.aborted) setLoaded({ key: query, entries: [], failed: true });
+    });
+    return () => request.abort();
+  }, [query, attempt]);
+
+  useEffect(() => { onSelectionCountChange(selected.length); }, [onSelectionCountChange, selected.length]);
+  useEffect(() => {
+    if (previousRequest.current !== compareRequest && selected.length >= 2) setComparing(true);
+    previousRequest.current = compareRequest;
+  }, [compareRequest, selected.length]);
+
+  function apply(next: Filters) {
+    const filters = { ...next, q: next.q.trim(), quantity: next.quantity ? String(Number(next.quantity)) : '' };
+    const nextQuery = queryString(filters);
+    if (nextQuery !== query) {
+      const url = new URL(window.location.href);
+      url.search = nextQuery;
+      window.history.pushState(null, '', url);
+      setSelected([]);
+      setComparing(false);
+      setDetail(null);
+    } else if (loaded?.failed) {
+      setAttempt(n => n + 1);
+    }
+    setDraft(filters);
+    setApplied(filters);
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    apply(draft);
+  }
+
+  function toggle(id: string) {
+    setSelected(current => {
+      if (current.includes(id)) return current.filter(item => item !== id);
+      return current.length < 4 ? [...current, id] : current;
+    });
+  }
+
+  const result = loaded?.key === query ? loaded : null;
+  const entries = result?.entries ?? [];
+  const compared = selected.flatMap(id => entries.filter(item => item.offer.id === id));
+  return (
+    <div className="catalog" id="catalog">
+      <section className="search-panel" aria-label="Поиск по каталогу">
+        <form className="search-form" onSubmit={submit} role="search">
+          <label className="search-field query-field">
+            <span>Что закупаем</span>
+            <span className="field-control"><Search size={17} aria-hidden="true" />
+              <input type="search" value={draft.q} maxLength={160} placeholder="Товар или ингредиент"
+                onChange={e => setDraft({ ...draft, q: e.target.value, category: '' })} /></span>
+          </label>
+          <label className="search-field city-field">
+            <span>Куда доставить</span>
+            <span className="field-control"><MapPin size={17} aria-hidden="true" />
+              <select value={draft.destination} onChange={e => setDraft({ ...draft, destination: e.target.value })}>
+                {cities.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              </select><ChevronDown size={15} aria-hidden="true" /></span>
+          </label>
+          <label className="search-field volume-field">
+            <span>Объём</span><span className="field-control">
+              <input type="number" min="1" max="1000000" step="1" placeholder="Любой" value={draft.quantity}
+                onChange={e => setDraft({ ...draft, quantity: e.target.value })} /></span>
+          </label>
+          <label className="search-field unit-field">
+            <span>Единица</span><span className="field-control">
+              <select value={draft.unit} onChange={e => setDraft({ ...draft, unit: e.target.value as Unit })}>
+                <option value="kg">Кг</option><option value="pack-50g">Уп. 50 г</option>
+              </select><ChevronDown size={15} aria-hidden="true" /></span>
+          </label>
+          <button type="submit" className="search-submit"><Search size={17} aria-hidden="true" /> Найти</button>
+        </form>
+        <div className="presets" role="group" aria-label="Примеры закупок">
+          <span className="presets-label">Быстрый поиск</span>
+          {examples.map(example => <button key={example.label} type="button" className="preset-button"
+            aria-pressed={query === queryString(example.filters)} onClick={() => apply(example.filters)}>{example.label}</button>)}
+        </div>
+      </section>
+      <section className="results-section" aria-labelledby="results-title" aria-busy={!result}>
+        <div className="results-toolbar">
+          <div className="results-heading"><h2 id="results-title">Предложения</h2>
+            {result && !result.failed && <span className="result-count" aria-label={`Найдено: ${entries.length}`}>{entries.length}</span>}
+          </div>
+          <button type="button" className="compare-button" disabled={selected.length < 2}
+            onClick={() => setComparing(true)} title={selected.length < 2 ? 'Отметьте от двух до четырёх предложений' : undefined}>
+            <Columns3 size={17} aria-hidden="true" />Сравнить{selected.length > 0 && ` (${selected.length})`}
+          </button>
+        </div>
+        <span className="sr-only" role="status">{!result ? 'Идёт поиск' : result.failed ? 'Ошибка загрузки' : `Найдено предложений: ${entries.length}`}</span>
+        {!result ? (
+          <div className="catalog-state"><LoaderCircle size={26} aria-hidden="true" /><p>Ищем предложения…</p></div>
+        ) : result.failed ? (
+          <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Не удалось загрузить каталог</h3>
+            <button type="button" className="details-button" onClick={() => setAttempt(n => n + 1)}>Повторить поиск</button></div>
+        ) : entries.length ? (
+          <div className="offers-grid">{entries.map(entry =>
+            <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} limitReached={selected.length >= 4}
+              onToggle={() => toggle(entry.offer.id)} onDetails={() => setDetail(entry)} />)}</div>
+        ) : (
+          <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Предложений не найдено</h3>
+            <p>Попробуйте другое название товара или посмотрите предложения по всем направлениям.</p>
+            <button type="button" className="details-button" onClick={() => apply(examples[3].filters)}>Все ингредиенты</button></div>
+        )}
+        {selected.length === 4 && <p className="selection-limit" role="status"><Check size={15} aria-hidden="true" /> Выбраны четыре предложения. Снимите отметку, чтобы добавить другое.</p>}
+      </section>
+      {detail && <OfferDialog entry={detail} onClose={() => setDetail(null)} />}
+      {comparing && compared.length >= 2 && <CompareDialog entries={compared} onClose={() => setComparing(false)} />}
+    </div>
+  );
+}
