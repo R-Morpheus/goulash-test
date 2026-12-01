@@ -30,6 +30,9 @@ var purchaseSchema string
 //go:embed migrations/004_candidate_revision.sql
 var candidateRevisionSchema string
 
+//go:embed migrations/005_demo_catalog.sql
+var demoCatalogSchema string
+
 func (s Store) Migrate(ctx context.Context) error {
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		// The importer and HTTP server can start at the same time.
@@ -42,7 +45,7 @@ func (s Store) Migrate(ctx context.Context) error {
 		for _, migration := range []struct {
 			version int
 			sql     string
-		}{{1, initialSchema}, {2, offerTermsSchema}, {3, purchaseSchema}, {4, candidateRevisionSchema}} {
+		}{{1, initialSchema}, {2, offerTermsSchema}, {3, purchaseSchema}, {4, candidateRevisionSchema}, {5, demoCatalogSchema}} {
 			var applied bool
 			if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM catalog_migrations WHERE version = $1)", migration.version).Scan(&applied); err != nil {
 				return err
@@ -74,14 +77,15 @@ func (s Store) Import(ctx context.Context, data ImportData) error {
 	}
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		result, err := tx.Exec(ctx, `
-			INSERT INTO suppliers(id, name, website, contact_email, delivery_scope, source_url, checked_at)
-			VALUES ($1,$2,$3,$4,$5,$6,$7)
+			INSERT INTO suppliers(id, name, website, contact_email, delivery_scope, source_url, checked_at, profile)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
 			ON CONFLICT (id) DO UPDATE SET name = excluded.name, website = excluded.website,
 				contact_email = excluded.contact_email, delivery_scope = excluded.delivery_scope,
-				source_url = excluded.source_url, checked_at = excluded.checked_at
+				source_url = excluded.source_url, checked_at = excluded.checked_at,
+				profile = coalesce(excluded.profile, suppliers.profile)
 			WHERE suppliers.checked_at <= excluded.checked_at`,
 			supplier.ID, supplier.Name, supplier.Website, supplier.ContactEmail,
-			supplier.DeliveryScope, supplier.SourceURL, supplier.CheckedAt)
+			supplier.DeliveryScope, supplier.SourceURL, supplier.CheckedAt, supplier.Profile)
 		if err != nil {
 			return err
 		}
@@ -167,11 +171,11 @@ func (s Store) GetOffer(ctx context.Context, id string) (Offer, error) {
 	return pgx.CollectOneRow(rows, scanOffer)
 }
 
-const supplierColumns = `s.id, s.name, s.website, s.contact_email, s.delivery_scope, s.source_url, s.checked_at`
+const supplierColumns = `s.id, s.name, s.website, s.contact_email, s.delivery_scope, s.source_url, s.checked_at, s.profile`
 
 func (supplier *Supplier) scanFields() []any {
 	return []any{&supplier.ID, &supplier.Name, &supplier.Website, &supplier.ContactEmail,
-		&supplier.DeliveryScope, &supplier.SourceURL, &supplier.CheckedAt}
+		&supplier.DeliveryScope, &supplier.SourceURL, &supplier.CheckedAt, &supplier.Profile}
 }
 
 func (s Store) GetSupplier(ctx context.Context, id string) (Supplier, error) {
@@ -182,8 +186,20 @@ func (s Store) GetSupplier(ctx context.Context, id string) (Supplier, error) {
 }
 
 func (s Store) Search(ctx context.Context, f Filter) ([]Offer, error) {
+	matches, err := s.SearchWithSuppliers(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	offers := make([]Offer, len(matches))
+	for i, match := range matches {
+		offers[i] = match.Offer
+	}
+	return offers, nil
+}
+
+func (s Store) SearchWithSuppliers(ctx context.Context, f Filter) ([]SupplierOffer, error) {
 	if !SupportsDestination(f.Destination) {
-		return []Offer{}, nil
+		return []SupplierOffer{}, nil
 	}
 	if f.Limit <= 0 || f.Limit > 100 {
 		f.Limit = 100
@@ -191,17 +207,23 @@ func (s Store) Search(ctx context.Context, f Filter) ([]Offer, error) {
 	query := searchText(f.Query)
 	category := searchText(f.Category)
 	if (strings.TrimSpace(f.Query) != "" && query == "") || (strings.TrimSpace(f.Category) != "" && category == "") {
-		return []Offer{}, nil
+		return []SupplierOffer{}, nil
 	}
-	rows, err := s.Pool.Query(ctx, `SELECT `+offerColumns+`
+	rows, err := s.Pool.Query(ctx, `SELECT `+offerColumns+", "+supplierColumns+`
 		FROM offers o JOIN suppliers s ON s.id = o.supplier_id
 		WHERE (strpos(o.search_name, $1) > 0 OR strpos(o.search_category, $1) > 0)
 		  AND ($2 = '' OR o.search_category = $2)
 		  AND (NOT $3::boolean OR s.delivery_scope = 'RU')
+		  AND ($5 = '' OR o.supplier_id = $5)
+		  AND ($6 = '' OR o.unit = $6)
 		ORDER BY o.search_name COLLATE "C", o.id
-		LIMIT $4`, query, category, strings.TrimSpace(f.Destination) != "", f.Limit)
+		LIMIT $4`, query, category, strings.TrimSpace(f.Destination) != "", f.Limit, f.SupplierID, f.Unit)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, scanOffer)
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (SupplierOffer, error) {
+		var m SupplierOffer
+		err := row.Scan(append(m.Offer.scanFields(), m.Supplier.scanFields()...)...)
+		return m, err
+	})
 }

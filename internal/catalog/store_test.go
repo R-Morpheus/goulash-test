@@ -63,7 +63,7 @@ func TestSnapshotImport(t *testing.T) {
 	if err := s.Import(ctx, data); err == nil {
 		t.Fatal("duplicate row should roll back the entire import")
 	}
-	results, err := s.Search(ctx, Filter{Query: "КАКАО ПОРОШОК", Destination: "Казань"})
+	results, err := s.Search(ctx, Filter{Query: "КАКАО ПОРОШОК", Category: "Ингредиенты", Destination: "Казань"})
 	if err != nil || len(results) != 1 || results[0].PriceListDate != offer.PriceListDate || results[0].Prices[0].UnitPriceKopecks != 900 {
 		t.Fatalf("unexpected search result: %+v, %v", results, err)
 	}
@@ -145,7 +145,7 @@ func TestUpgradeAndSupplierTerms(t *testing.T) {
 			}
 		}
 	}
-	found, err := s.Search(ctx, Filter{Query: "какао", Destination: "Казань"})
+	found, err := s.Search(ctx, Filter{Query: "какао", Category: "bakery", Destination: "Казань"})
 	if err != nil {
 		t.Fatal(err)
 	}

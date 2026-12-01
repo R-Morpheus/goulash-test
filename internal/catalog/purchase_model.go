@@ -35,13 +35,14 @@ type PurchaseDetail struct {
 }
 
 type Candidate struct {
-	Supplier Supplier `json:"supplier"`
-	Offer    Offer    `json:"offer"`
-	Status   string   `json:"status"`
-	Note     string   `json:"note"`
-	Version  int64    `json:"version"`
-	Quantity int64    `json:"-"`
-	Unit     string   `json:"-"`
+	Supplier    Supplier `json:"supplier"`
+	Offer       Offer    `json:"offer"`
+	Status      string   `json:"status"`
+	Note        string   `json:"note"`
+	Version     int64    `json:"version"`
+	Quantity    int64    `json:"-"`
+	Unit        string   `json:"-"`
+	Destination string   `json:"-"`
 }
 
 type CandidatePatch struct {

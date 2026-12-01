@@ -6,14 +6,34 @@ import (
 	"unicode"
 )
 
+type Review struct {
+	Author string `json:"author"`
+	Rating int    `json:"rating"`
+	Text   string `json:"text"`
+}
+
+type SupplierProfile struct {
+	Demo             bool     `json:"demo"`
+	WarehouseCity    string   `json:"warehouseCity"`
+	WarehouseAddress string   `json:"warehouseAddress"`
+	DispatchDays     int      `json:"dispatchDays"`
+	Reviews          []Review `json:"reviews"`
+}
+
 type Supplier struct {
-	ID            string    `json:"id"`
-	Name          string    `json:"name"`
-	Website       string    `json:"website"`
-	ContactEmail  string    `json:"contactEmail"`
-	DeliveryScope string    `json:"deliveryScope"`
-	SourceURL     string    `json:"sourceUrl"`
-	CheckedAt     time.Time `json:"checkedAt"`
+	ID            string           `json:"id"`
+	Name          string           `json:"name"`
+	Website       string           `json:"website"`
+	ContactEmail  string           `json:"contactEmail"`
+	DeliveryScope string           `json:"deliveryScope"`
+	SourceURL     string           `json:"sourceUrl"`
+	CheckedAt     time.Time        `json:"checkedAt"`
+	Profile       *SupplierProfile `json:"profile,omitempty"`
+}
+
+type SupplierOffer struct {
+	Offer    Offer
+	Supplier Supplier
 }
 
 type Price struct {
@@ -44,8 +64,8 @@ type ImportData struct {
 }
 
 type Filter struct {
-	Query, Category, Destination string
-	Limit                        int
+	Query, Category, Destination, SupplierID, Unit string
+	Limit                                          int
 }
 
 func SupportsDestination(s string) bool {

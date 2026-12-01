@@ -40,7 +40,7 @@ func readPurchase(ctx context.Context, tx pgx.Tx, owner, id string, lock bool) (
 const candidateColumns = "supplier_snapshot, offer_snapshot, status, note, version"
 
 func readCandidate(row pgx.Row, purchase Purchase) (Candidate, error) {
-	c := Candidate{Quantity: purchase.Quantity, Unit: purchase.Unit}
+	c := Candidate{Quantity: purchase.Quantity, Unit: purchase.Unit, Destination: purchase.Destination}
 	err := row.Scan(&c.Supplier, &c.Offer, &c.Status, &c.Note, &c.Version)
 	return c, err
 }
