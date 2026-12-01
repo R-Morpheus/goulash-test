@@ -92,7 +92,10 @@ func New(store *catalog.Store) http.Handler {
 		}
 		writeJSON(w, http.StatusOK, supplier)
 	})
-	return mux
+	root := http.NewServeMux()
+	root.Handle("/", mux)
+	registerPurchases(root, store)
+	return root
 }
 
 type searchOptions struct {

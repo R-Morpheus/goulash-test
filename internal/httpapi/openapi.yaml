@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Goulash · API каталога поставщиков
-  version: 0.2.0
+  version: 0.3.0
   description: |
     Поиск предложений из открытых прайсов и контактных данных поставщика.
     Начните с GET /api/v1/offers и запроса «какао». Используйте id и supplierId
@@ -11,6 +11,7 @@ servers:
 tags:
   - name: Предложения
   - name: Поставщики
+  - name: Закупки
   - name: Состояние
 paths:
   /api/v1/offers:
@@ -106,6 +107,153 @@ paths:
               schema: {$ref: '#/components/schemas/Supplier'}
         '404': {$ref: '#/components/responses/NotFound'}
         '500': {$ref: '#/components/responses/InternalError'}
+  /api/v1/purchases:
+    get:
+      operationId: listPurchases
+      tags: [Закупки]
+      summary: Получить закупки этого браузера
+      description: |
+        При первом обращении сервер выдаёт анонимную cookie на 180 дней.
+        Следующие запросы отправляйте с этой cookie. В новом профиле список пуст.
+        Ответы раздела содержат Cache-Control private, no-store.
+      responses:
+        '200':
+          description: Закупки посетителя.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Purchase'}}
+        '500': {$ref: '#/components/responses/InternalError'}
+    post:
+      operationId: createPurchase
+      tags: [Закупки]
+      summary: Сохранить параметры закупки и при необходимости первого поставщика
+      description: |
+        При повторе запроса с тем же id из того же браузера возвращается сохранённая закупка.
+        При отсутствии cookie выдаётся новая. Для черновика достаточно названия.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/CreatePurchase'}
+      responses:
+        '201':
+          description: Сохранённая закупка.
+          headers:
+            Location: {schema: {type: string}, description: URL закупки.}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PurchaseDetail'}
+        '400': {$ref: '#/components/responses/BadInput'}
+        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/BodyTooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMedia'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/v1/purchases/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseID'
+    get:
+      operationId: getPurchase
+      tags: [Закупки]
+      summary: Открыть закупку с поставщиками, заметками и стоимостью партии
+      security: [{visitorCookie: []}]
+      responses:
+        '200':
+          description: Сохранённая подборка.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PurchaseDetail'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+    delete:
+      operationId: deletePurchase
+      tags: [Закупки]
+      summary: Удалить закупку со всеми кандидатами
+      security: [{visitorCookie: []}]
+      responses:
+        '204': {description: Закупка удалена.}
+        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/v1/purchases/{id}/candidates/{supplierId}:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseID'
+      - name: supplierId
+        in: path
+        required: true
+        schema: {type: string}
+        description: supplierId добавляемого предложения.
+    put:
+      operationId: putCandidate
+      tags: [Закупки]
+      summary: Сохранить предложение поставщика в закупке
+      security: [{visitorCookie: []}]
+      description: У каждого поставщика в закупке одно предложение. При его замене сохраняются статус и заметка.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [offerId]
+              properties:
+                offerId: {type: string, minLength: 1, maxLength: 160}
+      responses:
+        '200': {$ref: '#/components/responses/SavedCandidate'}
+        '400': {$ref: '#/components/responses/BadInput'}
+        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/BodyTooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMedia'}
+        '500': {$ref: '#/components/responses/InternalError'}
+    patch:
+      operationId: updateCandidate
+      tags: [Закупки]
+      summary: Изменить статус контакта или заметку
+      security: [{visitorCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              anyOf:
+                - required: [status]
+                - required: [note]
+              properties:
+                version: {type: integer, format: int64, minimum: 1}
+                status: {$ref: '#/components/schemas/ContactStatus'}
+                note: {type: string, maxLength: 2000, description: Пустая строка очищает заметку.}
+      responses:
+        '200': {$ref: '#/components/responses/SavedCandidate'}
+        '400': {$ref: '#/components/responses/BadInput'}
+        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Кандидат изменился. Откройте свежую версию закупки перед сохранением.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '413': {$ref: '#/components/responses/BodyTooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMedia'}
+        '500': {$ref: '#/components/responses/InternalError'}
+    delete:
+      operationId: deleteCandidate
+      tags: [Закупки]
+      summary: Убрать поставщика из закупки
+      security: [{visitorCookie: []}]
+      responses:
+        '204': {description: Поставщик удалён из закупки.}
+        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
   /health/live:
     get:
       operationId: liveness
@@ -126,7 +274,19 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
 components:
+  securitySchemes:
+    visitorCookie:
+      type: apiKey
+      in: cookie
+      name: goulash_purchases
+      description: Анонимный токен браузера. Получите его через GET /api/v1/purchases.
   parameters:
+    PurchaseID:
+      name: id
+      in: path
+      required: true
+      description: Идентификатор закупки.
+      schema: {type: string, format: uuid}
     ID:
       name: id
       in: path
@@ -134,6 +294,31 @@ components:
       description: Идентификатор из результатов поиска.
       schema: {type: string, minLength: 1}
   responses:
+    SavedCandidate:
+      description: Сохранённое предложение, контакт и версия для следующей правки.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Candidate'}
+    BadInput:
+      description: Недопустимое поле или значение JSON.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    BodyTooLarge:
+      description: Размер JSON превышает 32 КиБ.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    UnsupportedMedia:
+      description: Требуется Content-Type application/json.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    ForbiddenOrigin:
+      description: Браузер отправил изменение с другого сайта.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
     Healthy:
       description: Сервис доступен.
       content:
@@ -144,16 +329,61 @@ components:
             properties:
               status: {type: string, enum: [ok]}
     NotFound:
-      description: Запись отсутствует в каталоге.
+      description: Запись отсутствует или недоступна этому посетителю.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     InternalError:
-      description: Ошибка чтения каталога.
+      description: Ошибка обращения к хранилищу.
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    CreatePurchase:
+      type: object
+      additionalProperties: false
+      required: [name]
+      description: Для расчёта передайте quantity и unit вместе.
+      properties:
+        id: {type: string, format: uuid, description: Постоянный ID для безопасного повтора запроса. При пропуске назначается сервером.}
+        name: {type: string, minLength: 1, maxLength: 120, example: Какао для кондитерской}
+        query: {type: string, maxLength: 160, example: какао}
+        destination: {type: string, description: Направление доставки из поиска., example: Казань}
+        quantity: {type: integer, format: int64, minimum: 1, maximum: 1000000, example: 10}
+        unit: {type: string, enum: [kg, pack-50g]}
+        offerId: {type: string, minLength: 1, maxLength: 160}
+    Purchase:
+      type: object
+      required: [id, name, query, destination, quantity, unit, candidateCount, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        query: {type: string}
+        destination: {type: string}
+        quantity: {type: integer, format: int64, minimum: 0, description: 0 для черновика без количества.}
+        unit: {type: string, enum: [kg, pack-50g, '']}
+        candidateCount: {type: integer, format: int64, minimum: 0}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    PurchaseDetail:
+      allOf:
+        - $ref: '#/components/schemas/Purchase'
+        - type: object
+          required: [candidates]
+          properties:
+            candidates: {type: array, items: {$ref: '#/components/schemas/Candidate'}}
+    ContactStatus:
+      type: string
+      enum: [new, contacted, awaiting_quote, declined]
+    Candidate:
+      type: object
+      required: [supplier, offer, status, note, version]
+      properties:
+        supplier: {$ref: '#/components/schemas/Supplier'}
+        offer: {$ref: '#/components/schemas/SearchItem'}
+        status: {$ref: '#/components/schemas/ContactStatus'}
+        note: {type: string}
+        version: {type: integer, format: int64, minimum: 1}
     Offer:
       type: object
       required: [id, supplierId, name, category, unit, prices, priceListDate, sourceUrl, checkedAt]

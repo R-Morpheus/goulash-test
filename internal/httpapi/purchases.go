@@ -1,0 +1,344 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"strings"
+	"unicode/utf8"
+
+	"goulash-test/internal/catalog"
+)
+
+const purchasePath = "/api/v1/purchases"
+const ownerCookie = "goulash_purchases"
+
+type purchaseStore interface {
+	ListPurchases(context.Context, string) ([]catalog.Purchase, error)
+	GetPurchase(context.Context, string, string) (catalog.PurchaseDetail, error)
+	CreatePurchase(context.Context, string, catalog.PurchaseInput) (catalog.PurchaseDetail, error)
+	PutCandidate(context.Context, string, string, string, string) (catalog.Candidate, error)
+	UpdateCandidate(context.Context, string, string, string, catalog.CandidatePatch) (catalog.Candidate, error)
+	DeleteCandidate(context.Context, string, string, string) error
+	DeletePurchase(context.Context, string, string) error
+}
+
+type purchaseAPI struct{ store purchaseStore }
+
+func registerPurchases(mux *http.ServeMux, store purchaseStore) {
+	api := purchaseAPI{store}
+	routes := http.NewServeMux()
+	routes.HandleFunc("GET "+purchasePath, api.list)
+	routes.HandleFunc("POST "+purchasePath, api.create)
+	routes.HandleFunc("GET "+purchasePath+"/{id}", api.detail)
+	routes.HandleFunc("DELETE "+purchasePath+"/{id}", api.deletePurchase)
+	const candidatePath = purchasePath + "/{id}/candidates/{supplierId}"
+	routes.HandleFunc("PUT "+candidatePath, api.putCandidate)
+	routes.HandleFunc("PATCH "+candidatePath, api.updateCandidate)
+	routes.HandleFunc("DELETE "+candidatePath, api.deleteCandidate)
+	csrf := http.NewCrossOriginProtection()
+	csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusForbidden, "cross-origin change forbidden")
+	}))
+	protected := csrf.Handler(routes)
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "private, no-store")
+		protected.ServeHTTP(w, r)
+	})
+	mux.Handle(purchasePath, handler)
+	mux.Handle(purchasePath+"/", handler)
+}
+
+// Only the digest reaches PostgreSQL. Paths to saved purchases never contain the owner's token.
+func purchaseOwner(w http.ResponseWriter, r *http.Request, create bool) string {
+	var token []byte
+	if c, err := r.Cookie(ownerCookie); err == nil && len(c.Value) == 43 {
+		token, _ = base64.RawURLEncoding.Strict().DecodeString(c.Value)
+	}
+	if len(token) != 32 {
+		if !create {
+			writeError(w, http.StatusNotFound, "not found")
+			return ""
+		}
+		token = make([]byte, 32)
+		rand.Read(token)
+		http.SetCookie(w, &http.Cookie{
+			Name: ownerCookie, Value: base64.RawURLEncoding.EncodeToString(token),
+			Path: purchasePath, MaxAge: 180 * 24 * 60 * 60, HttpOnly: true,
+			Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode,
+		})
+	}
+	hash := sha256.Sum256(token)
+	return hex.EncodeToString(hash[:])
+}
+
+func (api purchaseAPI) list(w http.ResponseWriter, r *http.Request) {
+	items, err := api.store.ListPurchases(r.Context(), purchaseOwner(w, r, true))
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	if items == nil {
+		items = []catalog.Purchase{}
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Items []catalog.Purchase `json:"items"`
+	}{items})
+}
+
+type candidateResponse struct {
+	Supplier catalog.Supplier `json:"supplier"`
+	Offer    searchItem       `json:"offer"`
+	Status   string           `json:"status"`
+	Note     string           `json:"note"`
+	Version  int64            `json:"version"`
+}
+
+func candidateView(c catalog.Candidate, quantity int64, unit string) candidateResponse {
+	price, reason := quoteFor(c.Offer, quantity, unit)
+	return candidateResponse{c.Supplier, searchItem{c.Offer, price, reason}, c.Status, c.Note, c.Version}
+}
+
+func writePurchase(w http.ResponseWriter, status int, p catalog.PurchaseDetail) {
+	candidates := make([]candidateResponse, 0, len(p.Candidates))
+	for _, c := range p.Candidates {
+		candidates = append(candidates, candidateView(c, p.Quantity, p.Unit))
+	}
+	writeJSON(w, status, struct {
+		catalog.Purchase
+		Candidates []candidateResponse `json:"candidates"`
+	}{p.Purchase, candidates})
+}
+
+// Object fields have exact names, and a repeated key cannot override a preceding value.
+func readFields(w http.ResponseWriter, r *http.Request, fields map[string]any) bool {
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "application/json" {
+		writeError(w, http.StatusUnsupportedMediaType, "send application/json")
+		return false
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 32<<10))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeError(w, http.StatusRequestEntityTooLarge, "JSON exceeds 32 KiB")
+		} else {
+			writeError(w, http.StatusBadRequest, "invalid request body")
+		}
+		return false
+	}
+	body = bytes.TrimSpace(body)
+	if len(body) == 0 || body[0] != '{' || !utf8.Valid(body) || !json.Valid(body) {
+		writeError(w, http.StatusBadRequest, "send one JSON object")
+		return false
+	}
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	_, _ = decoder.Token() // Validated opening brace.
+	for decoder.More() {
+		key, _ := decoder.Token()
+		name := key.(string)
+		dest, exists := fields[name]
+		if !exists {
+			writeError(w, http.StatusBadRequest, "unknown or repeated field")
+			return false
+		}
+		delete(fields, name)
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil || string(value) == "null" || json.Unmarshal(value, dest) != nil {
+			writeError(w, http.StatusBadRequest, "invalid "+name)
+			return false
+		}
+	}
+	return true
+}
+
+func validText(value string, limit int) bool {
+	return !strings.ContainsRune(value, 0) && utf8.RuneCountInString(value) <= limit
+}
+
+func validUUID(id string) bool {
+	if len(id) != 36 || id[8] != '-' || id[13] != '-' || id[18] != '-' || id[23] != '-' {
+		return false
+	}
+	_, err := hex.DecodeString(id[:8] + id[9:13] + id[14:18] + id[19:23] + id[24:])
+	return err == nil
+}
+
+func newUUID() string {
+	var id [16]byte
+	rand.Read(id[:])
+	id[6] = (id[6] & 0x0f) | 0x40
+	id[8] = (id[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
+}
+
+func (api purchaseAPI) create(w http.ResponseWriter, r *http.Request) {
+	var input catalog.PurchaseInput
+	var id, offerID *string
+	var quantity *int64
+	if !readFields(w, r, map[string]any{
+		"id": &id, "name": &input.Name, "query": &input.Query, "destination": &input.Destination,
+		"quantity": &quantity, "unit": &input.Unit, "offerId": &offerID,
+	}) {
+		return
+	}
+	input.Name, input.Query, input.Destination = strings.TrimSpace(input.Name), strings.TrimSpace(input.Query), strings.TrimSpace(input.Destination)
+	switch {
+	case input.Name == "" || !validText(input.Name, 120):
+		writeError(w, http.StatusBadRequest, "name must be 1 to 120 characters")
+		return
+	case !validText(input.Query, 160):
+		writeError(w, http.StatusBadRequest, "query must be at most 160 characters")
+		return
+	case !catalog.SupportsDestination(input.Destination):
+		writeError(w, http.StatusBadRequest, "unsupported destination")
+		return
+	case (quantity == nil && input.Unit != "") || (quantity != nil && (*quantity < 1 || *quantity > 1_000_000 || (input.Unit != "kg" && input.Unit != "pack-50g"))):
+		writeError(w, http.StatusBadRequest, "provide quantity from 1 to 1000000 together with unit kg or pack-50g")
+		return
+	case id != nil && !validUUID(*id):
+		writeError(w, http.StatusBadRequest, "id must be a UUID")
+		return
+	case offerID != nil && !validCatalogID(*offerID):
+		writeError(w, http.StatusBadRequest, "invalid offerId")
+		return
+	}
+	if id == nil {
+		input.ID = newUUID()
+	} else {
+		input.ID = strings.ToLower(*id)
+	}
+	if quantity != nil {
+		input.Quantity = *quantity
+	}
+	if offerID != nil {
+		input.OfferID = *offerID
+	}
+	detail, err := api.store.CreatePurchase(r.Context(), purchaseOwner(w, r, true), input)
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	w.Header().Set("Location", purchasePath+"/"+detail.ID)
+	writePurchase(w, http.StatusCreated, detail)
+}
+
+func validCatalogID(id string) bool {
+	return strings.TrimSpace(id) != "" && validText(id, 160)
+}
+
+func existingOwner(w http.ResponseWriter, r *http.Request) string {
+	if !validUUID(r.PathValue("id")) {
+		writeError(w, http.StatusNotFound, "not found")
+		return ""
+	}
+	if id := r.PathValue("supplierId"); id != "" && !validCatalogID(id) {
+		writeError(w, http.StatusNotFound, "not found")
+		return ""
+	}
+	return purchaseOwner(w, r, false)
+}
+
+func (api purchaseAPI) detail(w http.ResponseWriter, r *http.Request) {
+	owner := existingOwner(w, r)
+	if owner == "" {
+		return
+	}
+	p, err := api.store.GetPurchase(r.Context(), owner, r.PathValue("id"))
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	writePurchase(w, http.StatusOK, p)
+}
+
+func (api purchaseAPI) putCandidate(w http.ResponseWriter, r *http.Request) {
+	owner := existingOwner(w, r)
+	if owner == "" {
+		return
+	}
+	var offerID string
+	if !readFields(w, r, map[string]any{"offerId": &offerID}) {
+		return
+	}
+	if !validCatalogID(offerID) {
+		writeError(w, http.StatusBadRequest, "offerId required")
+		return
+	}
+	c, err := api.store.PutCandidate(r.Context(), owner, r.PathValue("id"), r.PathValue("supplierId"), offerID)
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, candidateView(c, c.Quantity, c.Unit))
+}
+
+func (api purchaseAPI) updateCandidate(w http.ResponseWriter, r *http.Request) {
+	owner := existingOwner(w, r)
+	if owner == "" {
+		return
+	}
+	var input catalog.CandidatePatch
+	if !readFields(w, r, map[string]any{"version": &input.Version, "status": &input.Status, "note": &input.Note}) {
+		return
+	}
+	if input.Version <= 0 || (input.Status == nil && input.Note == nil) {
+		writeError(w, http.StatusBadRequest, "provide a positive version and a status or note")
+		return
+	}
+	if input.Status != nil {
+		switch *input.Status {
+		case "new", "contacted", "awaiting_quote", "declined":
+		default:
+			writeError(w, http.StatusBadRequest, "unknown contact status")
+			return
+		}
+	}
+	if input.Note != nil && !validText(*input.Note, 2000) {
+		writeError(w, http.StatusBadRequest, "note must be at most 2000 characters")
+		return
+	}
+	c, err := api.store.UpdateCandidate(r.Context(), owner, r.PathValue("id"), r.PathValue("supplierId"), input)
+	if errors.Is(err, catalog.ErrCandidateConflict) {
+		writeError(w, http.StatusConflict, "candidate changed; reload before saving")
+		return
+	}
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, candidateView(c, c.Quantity, c.Unit))
+}
+
+func (api purchaseAPI) deleteCandidate(w http.ResponseWriter, r *http.Request) {
+	owner := existingOwner(w, r)
+	if owner == "" {
+		return
+	}
+	if err := api.store.DeleteCandidate(r.Context(), owner, r.PathValue("id"), r.PathValue("supplierId")); err != nil {
+		storeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (api purchaseAPI) deletePurchase(w http.ResponseWriter, r *http.Request) {
+	owner := existingOwner(w, r)
+	if owner == "" {
+		return
+	}
+	if err := api.store.DeletePurchase(r.Context(), owner, r.PathValue("id")); err != nil {
+		storeError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
