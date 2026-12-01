@@ -1,4 +1,35 @@
-.PHONY: check lint lint-go lint-web test-web test-go test-integration test-race fuzz
+.DEFAULT_GOAL := check
+.PHONY: help up down status logs import test check lint lint-go lint-web test-web test-go test-integration test-race fuzz
+
+help:
+	@printf '%s\n' \
+	  'make up                Собрать и запустить каталог, БД, очередь и воркер' \
+	  'make down              Остановить сервисы, сохранив данные' \
+	  'make status            Показать состояние локальных контейнеров' \
+	  'make logs              Следить за журналами локальных сервисов' \
+	  'make import            Обновить прайсы обоих открытых источников' \
+	  'make test              Запустить тесты Go и React, а также Chromium в Docker' \
+	  'make check             Запустить проверки CI с локальными Go, Node.js и Docker' \
+	  'make test-race         Повторить конкурентные сценарии Go на отдельном стенде'
+
+up:
+	docker compose up -d --build --wait
+	@address=$$(docker compose port api 8080) && printf '\nКаталог: http://%s/\nSwagger: http://%s/docs/\n' "$$address" "$$address"
+
+down:
+	docker compose down
+
+status:
+	docker compose ps
+
+logs:
+	docker compose logs --tail=100 -f
+
+import:
+	docker compose exec -T api /goulash import
+
+test:
+	sh scripts/test-integration.sh docker
 
 check: lint test-web fuzz test-integration
 

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { SelectMenu } from '../src/ui/SelectMenu'
 import { OfferDialog } from '../src/offers/OfferDialog'
 import { offer, supplier } from './fixtures'
@@ -40,8 +40,10 @@ it('lets the buyer select and copy an email manually when clipboard access fails
   const input = await within(dialog).findByRole<HTMLInputElement>('textbox', { name: 'Скопируйте выделенный адрес' })
   expect(writeText).toHaveBeenCalledWith(supplier.contactEmail)
   expect(input.value).toBe(supplier.contactEmail)
-  expect(document.activeElement).toBe(input)
-  expect([input.selectionStart, input.selectionEnd]).toEqual([0, supplier.contactEmail.length])
+  await waitFor(() => {
+    expect(document.activeElement).toBe(input)
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, supplier.contactEmail.length])
+  })
 })
 
 it('keeps the existing city while an input method is composing and when a search has no matches', async () => {

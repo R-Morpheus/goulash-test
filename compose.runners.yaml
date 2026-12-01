@@ -1,0 +1,33 @@
+services:
+  api:
+    ports: !reset []
+  go-test:
+    build:
+      context: .
+      target: go-test
+    environment:
+      TEST_DATABASE_URL: postgres://goulash:goulash-ci@db:5432/goulash?sslmode=disable
+      E2E_DATABASE_URL: postgres://goulash:goulash-ci@db:5432/goulash?sslmode=disable
+      TEST_AMQP_URL: amqp://goulash:goulash-ci@rabbitmq:5672/
+    command:
+      - sh
+      - -ec
+      - |
+        make test-go fuzz
+        go test -tags=e2e -count=1 -run '^TestSeedBrowserCatalog$$' ./internal/importer
+  web-test:
+    build:
+      context: .
+      target: browser-test
+    # Chromium treats loopback as a secure context for the geolocation and clipboard tests.
+    network_mode: service:api
+    environment:
+      GOULASH_BASE_URL: http://127.0.0.1:8080
+    shm_size: 512mb
+    command:
+      - sh
+      - -ec
+      - |
+        npm run lint
+        npm run test:coverage
+        npm run test:e2e -- --workers=3

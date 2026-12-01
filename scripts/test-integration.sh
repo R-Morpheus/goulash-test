@@ -2,22 +2,33 @@
 set -eu
 
 # Use a separate Compose project and ephemeral loopback ports for each run.
-project="goulash-qa-$(node -p 'require("node:crypto").randomUUID()')"
+# mktemp reserves a name across independent runs; POSIX utilities suffice on the host.
+run_dir=$(mktemp -d "${TMPDIR:-/tmp}/goulash-qa-XXXXXXXX")
+project=$(basename "$run_dir" | tr '[:upper:]' '[:lower:]')
+overlay=compose.test.yaml
 export GOULASH_PORT=0 POSTGRES_PASSWORD=goulash-ci RABBITMQ_PASSWORD=goulash-ci GOULASH_SECURE_COOKIES=false
 compose() {
-  docker compose -p "$project" -f compose.yaml -f compose.test.yaml "$@"
+  docker compose -p "$project" -f compose.yaml -f "$overlay" "$@"
 }
 cleanup() {
   compose down --volumes --rmi local
+  rmdir "$run_dir"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
 case "${1:-all}" in
+  docker)
+    overlay=compose.runners.yaml
+    compose build api worker go-test web-test
+    compose up -d --wait db rabbitmq api worker
+    compose run --rm --no-deps go-test
+    compose run --rm --no-deps web-test
+    exit 0 ;;
   all) compose up -d --build --wait ;;
   race) compose up -d --wait db rabbitmq ;;
-  *) echo 'Usage: test-integration.sh [all|race]' >&2; exit 2 ;;
+  *) echo 'Usage: test-integration.sh [all|docker|race]' >&2; exit 2 ;;
 esac
 pg_address=$(compose port db 5432)
 broker_address=$(compose port rabbitmq 5672)
