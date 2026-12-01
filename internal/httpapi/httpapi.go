@@ -64,7 +64,8 @@ func New(store *catalog.Store) http.Handler {
 		}
 		items := make([]searchItem, 0, len(offers))
 		for _, offer := range offers {
-			items = append(items, searchItem{Offer: offer, Quote: quoteFor(offer, search.quantity, search.unit)})
+			calculated, reason := quoteFor(offer, search.quantity, search.unit)
+			items = append(items, searchItem{Offer: offer, Quote: calculated, QuoteReason: reason})
 		}
 		writeJSON(w, http.StatusOK, struct {
 			Items []searchItem `json:"items"`
@@ -97,7 +98,8 @@ type searchOptions struct {
 
 type searchItem struct {
 	catalog.Offer
-	Quote *quote `json:"quote"`
+	Quote       *quote `json:"quote"`
+	QuoteReason string `json:"quoteReason,omitempty"`
 }
 
 type quote struct {
@@ -108,9 +110,25 @@ type quote struct {
 	Currency         string `json:"currency"`
 }
 
-func quoteFor(offer catalog.Offer, quantity int64, unit string) *quote {
-	if quantity <= 0 || unit != offer.Unit {
-		return nil
+func quoteFor(offer catalog.Offer, quantity int64, unit string) (*quote, string) {
+	if quantity <= 0 {
+		return nil, ""
+	}
+	unitLabel := offer.Unit
+	switch offer.Unit {
+	case "kg":
+		unitLabel = "кг"
+	case "pack-50g":
+		unitLabel = "уп. по 50 г"
+	}
+	if unit != offer.Unit {
+		return nil, fmt.Sprintf("Укажите количество в единицах предложения (%s).", unitLabel)
+	}
+	if offer.PackQuantity > 0 && quantity%offer.PackQuantity != 0 {
+		return nil, fmt.Sprintf("Кратность заказа — %d %s. Уточните возможность дробления партии.", offer.PackQuantity, unitLabel)
+	}
+	if offer.QuoteRestriction != "" && quantity >= offer.QuoteOnRequestFrom {
+		return nil, offer.QuoteRestriction
 	}
 	var tier *catalog.Price
 	for i := range offer.Prices {
@@ -119,10 +137,13 @@ func quoteFor(offer catalog.Offer, quantity int64, unit string) *quote {
 			tier = price
 		}
 	}
-	if tier == nil || tier.UnitPriceKopecks < 0 || tier.UnitPriceKopecks > math.MaxInt64/quantity {
-		return nil
+	if tier == nil {
+		return nil, "Уточните у поставщика цену для указанного объёма."
 	}
-	return &quote{Quantity: quantity, Unit: unit, UnitPriceKopecks: tier.UnitPriceKopecks, TotalKopecks: quantity * tier.UnitPriceKopecks, Currency: "RUB"}
+	if tier.UnitPriceKopecks <= 0 || tier.UnitPriceKopecks > math.MaxInt64/quantity {
+		return nil, "Уточните у поставщика стоимость этой партии."
+	}
+	return &quote{Quantity: quantity, Unit: unit, UnitPriceKopecks: tier.UnitPriceKopecks, TotalKopecks: quantity * tier.UnitPriceKopecks, Currency: "RUB"}, ""
 }
 
 func parseSearch(raw string) (searchOptions, error) {

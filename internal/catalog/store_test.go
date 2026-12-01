@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,13 +13,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func TestSnapshotImport(t *testing.T) {
+func testStore(t *testing.T) (context.Context, Store) {
+	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
 		t.Skip("set TEST_DATABASE_URL to run the PostgreSQL integration test")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
+	t.Cleanup(cancel)
 	config, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -27,19 +29,23 @@ func TestSnapshotImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer admin.Close(context.Background())
+	t.Cleanup(func() { admin.Close(context.Background()) })
 	schema := fmt.Sprintf("catalog_test_%d", time.Now().UnixNano())
 	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
 		t.Fatal(err)
 	}
-	defer admin.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
+	t.Cleanup(func() { admin.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE") })
 	config.ConnConfig.RuntimeParams["search_path"] = schema
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Close()
-	s := Store{Pool: pool}
+	t.Cleanup(pool.Close)
+	return ctx, Store{Pool: pool}
+}
+
+func TestSnapshotImport(t *testing.T) {
+	ctx, s := testStore(t)
 	if err := s.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -87,5 +93,72 @@ func TestSnapshotImport(t *testing.T) {
 		if _, err := s.GetOffer(ctx, id); err != nil {
 			t.Fatalf("expected %q: %v", id, err)
 		}
+	}
+}
+
+func TestUpgradeAndSupplierTerms(t *testing.T) {
+	ctx, s := testStore(t)
+	// Reproduce a populated v1 deployment, including its applied-migrations table.
+	if _, err := s.Pool.Exec(ctx, initialSchema); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Pool.Exec(ctx, `
+		CREATE TABLE catalog_migrations (version integer PRIMARY KEY);
+		INSERT INTO catalog_migrations VALUES (1);
+		INSERT INTO suppliers VALUES ('first', 'First', '', '', 'RU', 'https://first.example', now());
+		INSERT INTO offers (id,supplier_id,name,search_name,category,search_category,unit,source_url,prices,checked_at)
+			VALUES ('first-cocoa','first','Какао','какао','bakery','bakery','kg','https://first.example/cocoa',
+				'[{"minQuantity":1,"unitPriceKopecks":5000}]', now());`); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := s.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	legacy, err := s.GetOffer(ctx, "first-cocoa")
+	if err != nil || len(legacy.Prices) != 1 || legacy.Prices[0].UnitPriceKopecks != 5000 ||
+		legacy.PackQuantity != 0 || legacy.OrderNote != "" || legacy.QuoteRestriction != "" ||
+		legacy.QuoteOnRequestFrom != 0 || legacy.TermsURLs == nil || len(legacy.TermsURLs) != 0 {
+		t.Fatalf("migration changed existing offer: %+v, %v", legacy, err)
+	}
+	first, err := s.GetSupplier(ctx, "first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	second := Supplier{ID: "second", Name: "Second", DeliveryScope: "RU", SourceURL: "https://second.example", CheckedAt: now}
+	secondOffer := Offer{ID: "second-cocoa", SupplierID: second.ID, Name: "Какао", Category: "bakery", Unit: "kg",
+		PackQuantity: 5, OrderNote: "Фасовка по 5 кг", QuoteOnRequestFrom: 50, QuoteRestriction: "Запросить цену у поставщика",
+		TermsURLs: []string{"https://second.example/wholesale", "https://second.example/delivery"},
+		SourceURL: second.SourceURL, CheckedAt: now}
+	invalid := secondOffer
+	invalid.QuoteRestriction = " \t"
+	if err := s.Import(ctx, ImportData{second, []Offer{invalid}}); err == nil {
+		t.Fatal("expected to reject price-on-request threshold without an explanation")
+	}
+	legacy.TermsURLs = nil // Existing importers omit these fields.
+	for range 2 {
+		for _, snapshot := range []ImportData{{second, []Offer{secondOffer}}, {first, []Offer{legacy}}} {
+			if err := s.Import(ctx, snapshot); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	found, err := s.Search(ctx, Filter{Query: "какао", Destination: "Казань"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 2 || found[0].ID != legacy.ID || found[1].ID != secondOffer.ID {
+		t.Fatalf("expected offers from both suppliers, got %+v", found)
+	}
+	if found[0].TermsURLs == nil || len(found[0].TermsURLs) != 0 {
+		t.Fatalf("expected empty terms URL list, got %#v", found[0].TermsURLs)
+	}
+	current := found[1]
+	if current.PackQuantity != secondOffer.PackQuantity || current.OrderNote != secondOffer.OrderNote ||
+		current.QuoteRestriction != secondOffer.QuoteRestriction || current.QuoteOnRequestFrom != secondOffer.QuoteOnRequestFrom ||
+		!slices.Equal(current.TermsURLs, secondOffer.TermsURLs) {
+		t.Fatalf("lost imported order terms: %+v", current)
 	}
 }

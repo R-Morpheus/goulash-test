@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Goulash · API каталога поставщиков
-  version: 0.1.0
+  version: 0.2.0
   description: |
     Поиск предложений из открытых прайсов и контактных данных поставщика.
     Начните с GET /api/v1/offers и запроса «какао». Используйте id и supplierId
@@ -21,8 +21,9 @@ paths:
       description: |
         Фильтры можно комбинировать. Для расчёта передайте quantity и unit вместе.
         Сервер выбирает ценовую ступень с наибольшим достигнутым минимумом.
-        Сумма включает только товар. При несовпадении единиц, недостижении минимума
-        или отсутствии запроса на расчёт поле quote равно null.
+        Сумма включает только товар. Для расчёта учитываются единица, кратность заказа и условия поставщика.
+        Если для запрошенной партии сумму определить нельзя, quote равен null, а quoteReason объясняет причину.
+        Без запроса расчёта quote равен null и поле quoteReason отсутствует.
       parameters:
         - name: q
           in: query
@@ -38,8 +39,8 @@ paths:
           in: query
           description: |
             География доставки. Поддерживаются kazan, moscow, saint-petersburg, RU
-            и соответствующие русские названия. Сейчас выдача по этим направлениям
-            включает поставщиков с опубликованной доставкой по России.
+            и соответствующие русские названия. По этим направлениям выдача включает поставщиков
+            с подтверждённой доставкой по России.
           schema: {type: string, maxLength: 160}
           example: Казань
         - name: quantity
@@ -162,6 +163,27 @@ components:
         name: {type: string}
         category: {type: string, example: bakery-ingredients}
         unit: {type: string, example: kg}
+        packQuantity:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Опубликованная кратность заказа в единицах предложения.
+          example: 5
+        orderNote:
+          type: string
+          description: Условия закупки, опубликованные поставщиком.
+        termsUrls:
+          type: array
+          description: Страницы поставщика с условиями покупки или доставки.
+          items: {type: string, format: uri}
+        quoteRestriction:
+          type: string
+          description: Причина запрашивать цену у поставщика. Действует на любой объём или начиная с quoteOnRequestFrom, когда задан этот порог.
+        quoteOnRequestFrom:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Количество в единицах предложения, начиная с которого действует quoteRestriction. При меньшем объёме применяются опубликованные цены.
         prices:
           type: array
           items: {$ref: '#/components/schemas/Price'}
@@ -178,6 +200,9 @@ components:
         - type: object
           required: [quote]
           properties:
+            quoteReason:
+              type: string
+              description: Объяснение для покупателя, если по запрошенным количеству и единице сумму рассчитать нельзя.
             quote:
               type: object
               nullable: true
@@ -202,7 +227,10 @@ components:
         name: {type: string}
         website: {type: string, format: uri}
         contactEmail: {type: string, description: Адрес электронной почты из источника.}
-        deliveryScope: {type: string, enum: [RU, unknown], description: RU означает опубликованную доставку по России.}
+        deliveryScope:
+          type: string
+          enum: [RU, unknown]
+          description: RU означает опубликованную доставку по России, unknown — отсутствие подтверждения.
         sourceUrl: {type: string, format: uri}
         checkedAt: {type: string, format: date-time}
     Error:

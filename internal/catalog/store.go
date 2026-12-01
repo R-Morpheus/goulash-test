@@ -21,6 +21,9 @@ type Store struct {
 //go:embed migrations/001_catalog.sql
 var initialSchema string
 
+//go:embed migrations/002_offer_terms.sql
+var offerTermsSchema string
+
 func (s Store) Migrate(ctx context.Context) error {
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		// The importer and HTTP server can start at the same time.
@@ -30,18 +33,25 @@ func (s Store) Migrate(ctx context.Context) error {
 		if _, err := tx.Exec(ctx, "CREATE TABLE IF NOT EXISTS catalog_migrations (version integer PRIMARY KEY)"); err != nil {
 			return err
 		}
-		var applied bool
-		if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM catalog_migrations WHERE version = 1)").Scan(&applied); err != nil {
-			return err
+		for _, migration := range []struct {
+			version int
+			sql     string
+		}{{1, initialSchema}, {2, offerTermsSchema}} {
+			var applied bool
+			if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM catalog_migrations WHERE version = $1)", migration.version).Scan(&applied); err != nil {
+				return err
+			}
+			if applied {
+				continue
+			}
+			if _, err := tx.Exec(ctx, migration.sql); err != nil {
+				return fmt.Errorf("apply catalog migration %d: %w", migration.version, err)
+			}
+			if _, err := tx.Exec(ctx, "INSERT INTO catalog_migrations(version) VALUES ($1)", migration.version); err != nil {
+				return err
+			}
 		}
-		if applied {
-			return nil
-		}
-		if _, err := tx.Exec(ctx, initialSchema); err != nil {
-			return fmt.Errorf("apply catalog migration 1: %w", err)
-		}
-		_, err := tx.Exec(ctx, "INSERT INTO catalog_migrations(version) VALUES (1)")
-		return err
+		return nil
 	})
 }
 
@@ -106,15 +116,18 @@ func upsertOffer(ctx context.Context, tx pgx.Tx, o Offer) error {
 		}
 	}
 	result, err := tx.Exec(ctx, `
-		INSERT INTO offers(id,supplier_id,name,search_name,category,search_category,unit,source_url,prices,checked_at,price_list_date)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULLIF($11, '')::date)
+		INSERT INTO offers(id,supplier_id,name,search_name,category,search_category,unit,source_url,prices,checked_at,price_list_date,
+			pack_quantity,order_note,quote_restriction,quote_on_request_from,terms_urls)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NULLIF($11, '')::date,$12,$13,$14,$15,coalesce($16::text[], '{}'))
 		ON CONFLICT (id) DO UPDATE SET name = excluded.name, search_name = excluded.search_name,
 			category = excluded.category, search_category = excluded.search_category, unit = excluded.unit,
 			source_url = excluded.source_url, prices = excluded.prices, checked_at = excluded.checked_at,
-			price_list_date = excluded.price_list_date
+			price_list_date = excluded.price_list_date, pack_quantity = excluded.pack_quantity,
+			order_note = excluded.order_note, quote_restriction = excluded.quote_restriction,
+			quote_on_request_from = excluded.quote_on_request_from, terms_urls = excluded.terms_urls
 		WHERE offers.supplier_id = excluded.supplier_id`,
 		o.ID, o.SupplierID, o.Name, searchText(o.Name), o.Category, searchText(o.Category), o.Unit, o.SourceURL,
-		prices, o.CheckedAt, o.PriceListDate)
+		prices, o.CheckedAt, o.PriceListDate, o.PackQuantity, o.OrderNote, o.QuoteRestriction, o.QuoteOnRequestFrom, o.TermsURLs)
 	if err != nil {
 		return err
 	}
@@ -125,12 +138,14 @@ func upsertOffer(ctx context.Context, tx pgx.Tx, o Offer) error {
 }
 
 const offerColumns = `o.id, o.supplier_id, o.name, o.category, o.unit, o.source_url,
-	coalesce(to_char(o.price_list_date, 'YYYY-MM-DD'), ''), o.prices, o.checked_at`
+	coalesce(to_char(o.price_list_date, 'YYYY-MM-DD'), ''), o.prices, o.checked_at,
+	o.pack_quantity, o.order_note, o.quote_restriction, o.quote_on_request_from, o.terms_urls`
 
 func scanOffer(row pgx.CollectableRow) (Offer, error) {
 	var offer Offer
 	err := row.Scan(&offer.ID, &offer.SupplierID, &offer.Name, &offer.Category, &offer.Unit, &offer.SourceURL,
-		&offer.PriceListDate, &offer.Prices, &offer.CheckedAt)
+		&offer.PriceListDate, &offer.Prices, &offer.CheckedAt, &offer.PackQuantity, &offer.OrderNote,
+		&offer.QuoteRestriction, &offer.QuoteOnRequestFrom, &offer.TermsURLs)
 	return offer, err
 }
 

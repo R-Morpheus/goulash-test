@@ -22,15 +22,20 @@ type Price struct {
 }
 
 type Offer struct {
-	ID            string    `json:"id"`
-	SupplierID    string    `json:"supplierId"`
-	Name          string    `json:"name"`
-	Category      string    `json:"category"`
-	Unit          string    `json:"unit"`
-	SourceURL     string    `json:"sourceUrl"`
-	PriceListDate string    `json:"priceListDate"`
-	Prices        []Price   `json:"prices"`
-	CheckedAt     time.Time `json:"checkedAt"`
+	ID                 string    `json:"id"`
+	SupplierID         string    `json:"supplierId"`
+	Name               string    `json:"name"`
+	Category           string    `json:"category"`
+	Unit               string    `json:"unit"`
+	PackQuantity       int64     `json:"packQuantity,omitempty"`
+	OrderNote          string    `json:"orderNote,omitempty"`
+	QuoteRestriction   string    `json:"quoteRestriction,omitempty"`
+	QuoteOnRequestFrom int64     `json:"quoteOnRequestFrom,omitempty"`
+	TermsURLs          []string  `json:"termsUrls,omitempty"`
+	SourceURL          string    `json:"sourceUrl"`
+	PriceListDate      string    `json:"priceListDate"`
+	Prices             []Price   `json:"prices"`
+	CheckedAt          time.Time `json:"checkedAt"`
 }
 
 type ImportData struct {
