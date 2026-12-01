@@ -49,6 +49,9 @@ button { background: transparent; border: 0; }
 .hero::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, #173a30 0%, #173a30f5 16%, #173a30b0 40%, transparent 64%); }
 .hero-copy { padding: 30px clamp(22px, 3.5vw, 50px); max-width: 70%; }
 .hero h1 { font-size: clamp(2.35rem, 3.45vw, 3.15rem); line-height: 1.07; letter-spacing: -.055em; margin: 0; font-weight: 620; text-wrap: balance; }
+.hero-tour-button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; margin-top: 12px; padding: 5px 12px; border: 1px solid #d6e8dd94; border-radius: 8px; background: #19382de8; color: white; font-size: .86rem; font-weight: 550; }
+.hero-tour-button:hover { background: #2a5342; border-color: white; }
+.hero-tour-button:focus-visible { outline-color: #ffba89; }
 .hero p { color: #e3ebe2; font-size: clamp(.94rem, 1.22vw, 1.06rem); line-height: 1.5; margin: 14px 0 0; }
 #catalog { scroll-margin-top: 12px; }
 .search-panel, .offer-card, .catalog-state { background: #fff; border: 1px solid var(--line); border-radius: 15px; }

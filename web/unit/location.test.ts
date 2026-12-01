@@ -18,6 +18,26 @@ function start() {
   return { locate, result }
 }
 
+it('waits for the guide to close and preserves an in-flight lookup when it reopens', () => {
+  const locate = vi.fn<Geolocation['getCurrentPosition']>()
+  vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: locate } })
+  const { result, rerender } = renderHook(({ enabled }) => useDeliveryLocation(enabled), {
+    initialProps: { enabled: false },
+  })
+  act(() => vi.runOnlyPendingTimers())
+  expect(locate).not.toHaveBeenCalled()
+  rerender({ enabled: true })
+  act(() => vi.runOnlyPendingTimers())
+  expect(locate).toHaveBeenCalledTimes(1)
+  rerender({ enabled: false })
+  const coords = { latitude: 55.752, longitude: 37.618, accuracy: 10 } as GeolocationCoordinates
+  act(() => locate.mock.calls[0][0]({ coords } as GeolocationPosition))
+  expect(result.current.city).toBe('moscow')
+  rerender({ enabled: true })
+  act(() => vi.runOnlyPendingTimers())
+  expect(locate).toHaveBeenCalledTimes(1)
+})
+
 it('uses a city saved in another tab before the automatic response arrives', () => {
   const { locate, result } = start()
   expect(result.current.status).toBe('detecting')

@@ -1,0 +1,60 @@
+.catalog-tour {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: transparent;
+}
+.catalog-tour::backdrop { background: transparent; }
+.tour-spotlight {
+  position: absolute;
+  border-radius: 12px;
+  outline: 3px solid #ffa16e;
+  box-shadow: 0 0 0 5px #fff, 0 0 0 300vmax rgb(15 35 27 / 54%);
+  pointer-events: none;
+}
+.tour-card {
+  position: absolute;
+  width: min(22rem, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 20px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 12px 38px rgb(11 34 24 / 22%);
+}
+.tour-card:focus { outline: none; }
+.tour-topline, .tour-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.tour-progress { font-size: .79rem; font-weight: 650; color: var(--green); font-variant-numeric: tabular-nums; }
+.tour-skip { min-height: 36px; margin-right: -6px; padding: 0 6px; font-size: .82rem; color: var(--muted); border-radius: 6px; }
+.tour-skip:hover, .tour-back:hover:enabled { color: var(--green); background: #edf2eb; }
+.tour-track { display: flex; gap: 4px; }
+.tour-track span { flex: 1; height: 3px; border-radius: 2px; background: #e2e8de; }
+.tour-track .is-filled { background: #c76537; }
+.tour-copy { margin-block: 16px 18px; }
+.tour-copy h2 { margin: 0; font-size: 1.24rem; font-weight: 640; letter-spacing: -.035em; line-height: 1.22; }
+.tour-copy p { margin: 7px 0 0; color: var(--muted); font-size: .91rem; line-height: 1.48; }
+.tour-actions button { min-height: 42px; display: inline-flex; gap: 7px; align-items: center; justify-content: center; padding: 0 13px; font-size: .88rem; font-weight: 590; border-radius: 8px; }
+.tour-back { border: 1px solid var(--line); color: var(--green); }
+.tour-back:disabled { visibility: hidden; }
+.tour-next { background: var(--green); color: #fff; }
+.tour-next:enabled:hover { background: #14392d; }
+@media (max-width: 460px) {
+  .tour-card { width: calc(100% - 24px); padding: 10px 16px 14px; }
+  .tour-copy { margin-block: 12px 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tour-card { animation: tour-appear 140ms ease-out; }
+  .tour-track span { transition: background-color 140ms ease-out; }
+  @keyframes tour-appear { from { opacity: 0; } to { opacity: 1; } }
+}

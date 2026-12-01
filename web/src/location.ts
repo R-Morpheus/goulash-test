@@ -55,7 +55,7 @@ function matchCity({ latitude, longitude, accuracy }: GeolocationCoordinates) {
   return { status: 'outside' as const };
 }
 
-export function useDeliveryLocation() {
+export function useDeliveryLocation(allowAutoDetect = true) {
   const [selection, setSelection] = useState<Selection>(() => ({ city: storedCity(), source: 'initial', revision: 0 }));
   const [status, setStatus] = useState<Status>(lastAttempt);
   const requestId = useRef(0);
@@ -93,11 +93,16 @@ export function useDeliveryLocation() {
   }, [accept]);
 
   useEffect(() => {
-    // Defer one task so React StrictMode can cancel its first setup before any permission prompt.
+    if (!allowAutoDetect || selection.city || status !== 'idle') return;
+    // Let StrictMode cancel setup before requesting browser permission.
     const initialRequest = requestId.current;
     const timer = window.setTimeout(() => {
       if (requestId.current === initialRequest && !storedCity() && lastAttempt() === 'idle') detect('auto');
     }, 0);
+    return () => window.clearTimeout(timer);
+  }, [allowAutoDetect, detect, selection.city, status]);
+
+  useEffect(() => {
     function sync(event: StorageEvent) {
       if ((event.key === cityKey || event.key === null) && event.storageArea === window.localStorage) {
         accept(storedCity(), 'storage');
@@ -106,10 +111,9 @@ export function useDeliveryLocation() {
     window.addEventListener('storage', sync);
     return () => {
       requestId.current = requestId.current + 1;
-      window.clearTimeout(timer);
       window.removeEventListener('storage', sync);
     };
-  }, [accept, detect]);
+  }, [accept]);
 
   return { city: selection.city, selection, status, choose: (city: string) => accept(city, 'manual'), retry: () => detect('manual') };
 }

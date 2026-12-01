@@ -1,9 +1,11 @@
 import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, ChartNoAxesColumn, CookingPot, FolderOpen, LayoutGrid } from 'lucide-react';
+import { BookOpen, ChartNoAxesColumn, CirclePlay, CookingPot, FolderOpen, LayoutGrid } from 'lucide-react';
 import '@fontsource-variable/inter/wght.css';
 import './styles.css';
 import Catalog from './Catalog';
+import { CatalogTour } from './CatalogTour';
+import { catalogTourSteps } from './catalogTourSteps';
 import { DeliveryLocation, useDeliveryLocation } from './DeliveryLocation';
 import { Footer } from './Footer';
 import { SupplierPage } from './SupplierPage';
@@ -15,12 +17,11 @@ function isPurchaseRoute(hash: string) {
   return hash === '#purchases' || hash.startsWith('#purchases/');
 }
 
+const tourStorageKey = 'goulash.catalog-tour.v1';
+
 function App() {
   const [selected, setSelected] = useState(0);
   const [compareRequest, setCompareRequest] = useState(0);
-  const location = useDeliveryLocation();
-  const { city, source, revision } = location.selection;
-  const manualRevision = source === 'manual' || source === 'storage' ? revision : 0;
   const [routeCity, setRouteCity] = useState(() => new URLSearchParams(window.location.search).get('destination'));
 
   const [hash, setHash] = useState(() => window.location.hash);
@@ -28,6 +29,13 @@ function App() {
   const inPurchases = isPurchaseRoute(hash);
   const supplierId = hash.startsWith('#supplier/') ? hash.slice('#supplier/'.length) : '';
   const inCatalog = !inPurchases && !supplierId;
+  const [tourRequested, setTourRequested] = useState(() => {
+    try { return localStorage.getItem(tourStorageKey) !== 'seen'; } catch { return true; }
+  });
+  const showTour = inCatalog && tourRequested;
+  const location = useDeliveryLocation(!showTour);
+  const { city, source, revision } = location.selection;
+  const manualRevision = source === 'manual' || source === 'storage' ? revision : 0;
   const [openedCatalog, setOpenedCatalog] = useState(inCatalog);
   const purchaseId = inPurchases ? hash.slice('#purchases/'.length) || null : null;
 
@@ -68,6 +76,11 @@ function App() {
     window.location.hash = id ? 'purchases/' + encodeURIComponent(id) : 'purchases';
   }
 
+  function closeTour() {
+    setTourRequested(false);
+    try { localStorage.setItem(tourStorageKey, 'seen'); } catch { /* The guide stays closed for this visit. */ }
+  }
+
   return (
     <>
       <a className="skip-link" href="#workspace" onClick={event => {
@@ -100,6 +113,9 @@ function App() {
           <section className="hero" aria-labelledby="page-title">
             <div className="hero-copy">
               <h1 id="page-title">Поиск поставщиков</h1>
+              <button type="button" className="hero-tour-button" aria-haspopup="dialog" onClick={() => setTourRequested(true)}>
+                <CirclePlay size={16} aria-hidden />Обучение
+              </button>
             </div>
           </section>
           <Catalog preferredCity={city} cityChange={manualRevision} onSelectionCountChange={setSelected}
@@ -110,6 +126,7 @@ function App() {
         {saving && <SavePurchaseDialog entry={saving.entry} context={saving.context} onClose={() => setSaving(null)} onOpen={openPurchase} />}
       </main>
       <Footer />
+      {showTour && <CatalogTour steps={catalogTourSteps} onClose={closeTour} />}
     </>
   );
 }
