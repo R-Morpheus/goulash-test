@@ -21,13 +21,13 @@ function comparisonRow(dialog: Locator, name: string) {
   return dialog.getByRole('row').filter({ has: dialog.page().getByRole('rowheader', { name, exact: true }) });
 }
 
-test('двенадцать поставщиков воды, десять колонок сравнения и замена в каталоге', async ({ page, context }) => {
+test('тридцать два поставщика воды, десять колонок сравнения и замена в каталоге', async ({ page, context }) => {
   await context.setGeolocation({ latitude: 55.79, longitude: 49.12, accuracy: 80 });
   await context.grantPermissions(['geolocation']);
   await page.goto('/');
   await expect(page.getByRole('button', { name: /^Место доставки:/ })).toHaveText('Казань');
   await page.getByRole('button', { name: 'Питьевая вода', exact: true }).click();
-  await expect(page.getByRole('article')).toHaveCount(12);
+  await expect(page.getByRole('article')).toHaveCount(32);
   await page.getByRole('button', { name: 'Сравнить 10 поставщиков' }).click();
   const dialog = page.getByRole('dialog', { name: 'Сравнение предложений' });
   const supplierLinks = dialog.getByRole('columnheader').getByRole('link');
@@ -102,9 +102,9 @@ test('единицы измерения выбираются клавиатур�
   await expect(options).toBeHidden();
   await page.getByRole('button', { name: 'Найти', exact: true }).click();
   await expect(page).toHaveURL(/offerUnit=pcs/);
-  const names = page.getByRole('article').getByRole('heading');
-  await expect(names.first()).toHaveText('Яйца куриные С1');
-  expect((await names.allTextContents()).every(name => name.includes('Яйца'))).toBe(true);
+  const cards = page.getByRole('article');
+  await expect(cards.first().getByRole('heading')).toHaveText('Багет пшеничный 300 г');
+  await expect(cards.filter({ hasText: 'Цена за шт.' })).toHaveCount(await cards.count());
   await unit.press('ArrowUp');
   await unit.press('Escape');
   await expect(unit).toHaveText('Штуки');

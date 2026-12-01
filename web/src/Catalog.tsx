@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { BookmarkPlus, CalendarDays, Check, Columns3, ExternalLink, LoaderCircle, MapPin, RotateCcw, Search, SearchX, Truck } from 'lucide-react';
-import { searchCatalog } from './api';
+import { searchCatalogPage } from './api';
 import { rememberSearch } from './recentSearches';
 import { CompareDialog, OfferDialog } from './Dialogs';
 import { cityOptions, cityLabel, resolveDestination, formatDate, rub, supplierName, unitLabel, units } from './types';
@@ -124,7 +124,8 @@ function OfferCard({ entry, checked, limitReached, onToggle, onDetails, onSave }
 }
 
 type Props = { preferredCity: string; cityChange: number; onSelectionCountChange: (count: number) => void; compareRequest: number; onSave: (entry: Entry, context: PurchaseContext) => void };
-type Loaded = { key: string; entries: Entry[]; failed?: boolean };
+const pageSize = 40;
+type Loaded = { key: string; entries: Entry[]; nextOffset?: number; failed?: boolean; paging?: 'loading' | 'failed' };
 
 export default function Catalog({ preferredCity, cityChange, onSelectionCountChange, compareRequest, onSave }: Props) {
   const [applied, setApplied] = useState(readFilters);
@@ -136,6 +137,7 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
   const [comparing, setComparing] = useState(false);
   const lastCityChange = useRef(cityChange);
   const previousRequest = useRef(compareRequest);
+  const pendingPage = useRef<AbortController | null>(null);
   const destination = applied.destination ?? preferredCity;
   const query = queryString({ ...applied, destination });
   const urlQuery = queryString(applied);
@@ -164,12 +166,16 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
   useEffect(() => {
     const request = new AbortController();
     setLoaded(null);
-    searchCatalog(query, request.signal).then(entries => {
-      if (!request.signal.aborted) setLoaded({ key: query, entries });
+    searchCatalogPage(query, request.signal, pageSize).then(page => {
+      if (!request.signal.aborted) setLoaded({ key: query, ...page });
     }).catch(() => {
       if (!request.signal.aborted) setLoaded({ key: query, entries: [], failed: true });
     });
-    return () => request.abort();
+    return () => {
+      request.abort();
+      pendingPage.current?.abort();
+      pendingPage.current = null;
+    };
   }, [query, attempt]);
 
   useEffect(() => { onSelectionCountChange(selected.length); }, [onSelectionCountChange, selected.length]);
@@ -193,7 +199,7 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
       setComparing(false);
       setDetailId('');
     }
-    if (nextQuery === urlQuery && loaded?.failed) setAttempt(n => n + 1);
+    if (nextQuery === urlQuery && (loaded?.failed || reset)) setAttempt(n => n + 1);
     setDraft(filters);
     setApplied(filters);
   }
@@ -216,7 +222,34 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
   const entries = result?.entries ?? [];
   const detail = entries.find(entry => entry.offer.id === detailId);
   const compared = selected.flatMap(id => entries.filter(item => item.offer.id === id));
-  const distinctOffers = entries.filter((entry, i) => entries.findIndex(item => item.offer.supplierId === entry.offer.supplierId) === i);
+  const supplierIds = new Set<string>();
+  const distinctOffers = entries.filter(({ offer }) => {
+    if (supplierIds.has(offer.supplierId)) return false;
+    supplierIds.add(offer.supplierId);
+    return true;
+  });
+
+  async function loadMore() {
+    if (!result?.nextOffset || pendingPage.current) return;
+    const offset = result.nextOffset;
+    const request = new AbortController();
+    pendingPage.current = request;
+    setLoaded({ ...result, paging: 'loading' });
+    try {
+      const page = await searchCatalogPage(query, request.signal, pageSize, offset);
+      if (request.signal.aborted) return;
+      setLoaded(current => {
+        if (current?.key !== query || current.nextOffset !== offset) return current;
+        const seen = new Set(current.entries.map(entry => entry.offer.id));
+        const fresh = page.entries.filter(entry => !seen.has(entry.offer.id));
+        return { key: query, entries: [...current.entries, ...fresh], nextOffset: page.nextOffset };
+      });
+    } catch {
+      if (!request.signal.aborted) setLoaded(current => current?.key === query ? { ...current, paging: 'failed' } : current);
+    } finally {
+      if (pendingPage.current === request) pendingPage.current = null;
+    }
+  }
 
   function toggle(entry: Entry) {
     setSelected(current => {
@@ -267,7 +300,7 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
       <section className="results-section" aria-labelledby="results-title" aria-busy={!result}>
         <div className="results-toolbar">
           <div className="results-heading"><h2 id="results-title">Предложения</h2>
-            {result && !result.failed && <span className="result-count" aria-label={`Найдено: ${entries.length}`}>{entries.length}</span>}
+            {result && !result.failed && <span className="result-count" aria-label={`Показано: ${entries.length}`}>{entries.length}{result.nextOffset ? '+' : ''}</span>}
           </div>
           <div className="results-actions">
           {selected.length === 0 && distinctOffers.length >= 10 && <button className="details-button" type="button" onClick={() => {
@@ -279,7 +312,7 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
             <Columns3 size={17} aria-hidden="true" />Сравнить{selected.length > 0 && ` (${selected.length})`}
           </button></div>
         </div>
-        <span className="sr-only" role="status">{!result ? 'Идёт поиск' : result.failed ? 'Ошибка загрузки' : `Найдено предложений: ${entries.length}`}</span>
+        <span className="sr-only" role="status">{!result ? 'Идёт поиск' : result.failed ? 'Ошибка загрузки' : `Показано предложений: ${entries.length}`}</span>
         {!result ? (
           <div className="catalog-state"><LoaderCircle size={26} aria-hidden="true" /><p>Ищем предложения…</p></div>
         ) : result.failed ? (
@@ -294,6 +327,12 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
             <p>Попробуйте другое название товара или посмотрите предложения по всем направлениям.</p>
             <button type="button" className="details-button" onClick={() => apply(allProducts)}>Все продукты</button></div>
         )}
+        {result?.nextOffset && <div className="catalog-pagination">
+          {result.paging === 'failed' && <p role="alert">Не удалось загрузить следующую страницу.</p>}
+          <button type="button" className="details-button" disabled={result.paging === 'loading'} onClick={loadMore}>
+            {result.paging === 'loading' ? 'Загружаем…' : result.paging === 'failed' ? 'Повторить загрузку' : 'Показать ещё'}
+          </button>
+        </div>}
         {selected.length === 10 && <p className="selection-limit" role="status"><Check size={15} aria-hidden="true" /> Выбраны 10 поставщиков. Их можно заменить в таблице сравнения.</p>}
       </section>
       {detail && <OfferDialog entry={detail} onClose={() => setDetailId('')} onSave={() => save(detail)} />}

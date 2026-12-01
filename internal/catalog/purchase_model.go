@@ -26,6 +26,7 @@ type Purchase struct {
 	Unit           string    `json:"unit"`
 	CreatedAt      time.Time `json:"createdAt"`
 	UpdatedAt      time.Time `json:"updatedAt"`
+	DispatchStatus string    `json:"dispatchStatus,omitempty"`
 	CandidateCount int64     `json:"candidateCount"`
 }
 

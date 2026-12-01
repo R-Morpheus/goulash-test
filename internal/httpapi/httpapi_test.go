@@ -85,7 +85,7 @@ func TestQuoteOnRequestFrom(t *testing.T) {
 func TestInvalidSearchReturnsBadRequest(t *testing.T) {
 	handler := New(&catalog.Store{}, false)
 	for _, query := range []string{
-		"limit=0", "limit=101", "q=a&q=b", "q=%00", "destination=Madrid",
+		"offset=-1", "offset=text", "offset=2147483648", "offset=1&offset=2", "limit=0", "limit=101", "q=a&q=b", "q=%00", "destination=Madrid",
 		"quantity=10", "unit=kg", "unit=kg&quantity=0", "quantity=1.5&unit=kg",
 		"quantity=1000001&unit=kg", "quantity=1&unit=litre", "extra=yes",
 	} {

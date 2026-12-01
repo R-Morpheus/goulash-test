@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Columns3, FolderOpen, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Columns3, FolderOpen, LoaderCircle, Send, Trash2 } from 'lucide-react'
 import { CompareDialog, Modal } from './Dialogs'
 import { searchCatalog } from './api'
 import { CandidateEditor } from './PurchaseCandidate'
@@ -7,6 +7,7 @@ import {
   addCandidate, createPurchase, errorText, getPurchase, getPurchaseComparison, listPurchases, removeCandidate, removePurchase,
   type Candidate, type PurchaseContext, type PurchaseDetail,
 } from './purchaseApi'
+import { dispatchLabel, usePurchaseDispatch } from './purchaseDispatch'
 import { contextSummary } from './purchaseText'
 import { clearRecentSearches, recentSearches } from './recentSearches'
 import { cityLabel, formatDate, supplierName, unitLabel, type Entry } from './types'
@@ -154,7 +155,7 @@ function PurchaseList({ onOpen }: { onOpen: (id: string) => void }) {
       {data.map(p => <li key={p.id}><button type="button" className="pu-list-item" aria-label={p.name} onClick={() => onOpen(p.id)}>
         <span className="pu-folder"><FolderOpen size={22} aria-hidden /></span>
         <span className="pu-list-main"><strong>{p.name}</strong><small>{contextSummary(p) || 'Без условий поиска'}</small></span>
-        <span className="pu-list-meta">{candidateCount(p.candidateCount)}<small>Обновлено {formatDate(p.updatedAt)}</small></span>
+        <span className="pu-list-meta">{p.dispatchStatus && <span className={'pu-status pu-dispatch-' + p.dispatchStatus}>{dispatchLabel[p.dispatchStatus]}</span>}{candidateCount(p.candidateCount)}<small>Обновлено {formatDate(p.updatedAt)}</small></span>
         <ChevronRight className="pu-chevron" size={18} aria-hidden />
       </button></li>)}
     </ul> : <div className="pu-empty"><FolderOpen size={28} aria-hidden /><h2>Пока нет закупок</h2>
@@ -221,6 +222,8 @@ function SavedComparison({ purchase, onClose }: { purchase: PurchaseDetail; onCl
 function PurchasePage({ id, onOpen }: { id: string; onOpen: (id: string | null) => void }) {
   const loader = useCallback(async () => { await listPurchases(); return getPurchase(id) }, [id])
   const { data, setData, error, retry } = useLoad<PurchaseDetail>(loader)
+  const dispatch = usePurchaseDispatch(data?.id, data?.dispatchStatus)
+  const recipient = data?.candidates.find(c => c.supplier.id === dispatch.job?.supplierId)?.supplier.name
   const [comparing, setComparing] = useState(false)
   const [toDelete, setToDelete] = useState<'purchase' | Candidate | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -256,11 +259,19 @@ function PurchasePage({ id, onOpen }: { id: string; onOpen: (id: string | null) 
         </button>
         <button className="pu-btn pu-danger" onClick={() => confirmDelete('purchase')}><Trash2 size={15} aria-hidden />Удалить закупку</button>
       </div></div>
+      {(dispatch.status || dispatch.syncError) && <section className="pu-dispatch" aria-label="Демоотправка закупки">
+        <div role="status" className="pu-dispatch-state">
+          {dispatch.status === 'completed' ? <Check size={19} aria-hidden /> : dispatch.status === 'processing' ? <LoaderCircle size={19} aria-hidden /> : <Send size={18} aria-hidden />}
+          <div><small>Демоотправка закупки</small><strong>{dispatch.status ? dispatchLabel[dispatch.status] : 'Уточняем статус'}</strong>
+            {dispatch.job && <span>{recipient ? 'Поставщик · ' + recipient : 'Поставщик убран из закупки'}</span>}</div>
+        </div>
+        {dispatch.syncError && <div className="pu-actions"><span>Не удалось обновить статус.</span><button type="button" className="pu-btn" onClick={dispatch.refresh}>Проверить статус</button></div>}
+      </section>}
       {data.candidates.length < 2 && <p id="compare-minimum" className="pu-muted">Для сравнения добавьте в закупку предложения хотя бы двух поставщиков.</p>}
       {comparing && <SavedComparison purchase={data} onClose={() => setComparing(false)} />}
       {message && <p className="pu-saved" role="status">{message}</p>}
       {data.candidates.length ? <div className="pu-candidates">{data.candidates.map(c =>
-        <CandidateEditor key={c.supplier.id} candidate={c} purchase={data} onRemove={() => confirmDelete(c)} />
+        <CandidateEditor key={c.supplier.id} candidate={c} purchase={data} dispatch={dispatch} onRemove={() => confirmDelete(c)} />
       )}</div> : <div className="pu-empty"><FolderOpen size={28} aria-hidden /><h2>В закупке пока нет поставщиков</h2>
         <p>Сохраните подходящее предложение из каталога в эту закупку.</p><a className="pu-btn" href="#catalog">Перейти в каталог</a></div>}
       {toDelete && <Modal title={toDelete === 'purchase' ? 'Удалить закупку?' : 'Убрать поставщика?'} onClose={() => { if (!deleting) setToDelete(null) }}>

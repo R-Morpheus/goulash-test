@@ -13,6 +13,19 @@ services:
       interval: 3s
       timeout: 3s
       retries: 15
+  rabbitmq:
+    image: rabbitmq:4.4.1-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: goulash
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-goulash-local}
+    volumes:
+      - queue-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
   api:
     build: .
     environment:
@@ -34,5 +47,23 @@ services:
       timeout: 4s
       retries: 10
 
+  worker:
+    build: .
+    command: ["worker"]
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: goulash
+      PGUSER: goulash
+      PGPASSWORD: ${POSTGRES_PASSWORD:-goulash-local}
+      PGSSLMODE: disable
+      AMQP_URL: amqp://goulash:${RABBITMQ_PASSWORD:-goulash-local}@rabbitmq:5672/
+    depends_on:
+      db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
 volumes:
   catalog-data:
+  queue-data:

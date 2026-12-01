@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
-import { Check, ChevronDown, Copy, ExternalLink, FileText } from 'lucide-react'
+import { Check, ChevronDown, Copy, ExternalLink, FileText, Send } from 'lucide-react'
 import { errorText, getPurchase, PurchaseError, updateCandidate, type Candidate, type ContactStatus, type PurchaseDetail } from './purchaseApi'
+import { dispatchLabel, type PurchaseDispatch } from './purchaseDispatch'
 import { requestText } from './purchaseText'
 import { formatDate, rub } from './types'
 import { SelectMenu } from './SelectMenu'
@@ -10,15 +11,24 @@ const statuses = {
   new: 'Новый', contacted: 'Связались', awaiting_quote: 'Ждём КП', declined: 'Отказ',
 } satisfies Record<ContactStatus, string>
 
-function RequestDraft({ purchase, candidate }: { purchase: PurchaseDetail; candidate: Candidate }) {
+function RequestDraft({ purchase, candidate, dispatch }: { purchase: PurchaseDetail; candidate: Candidate; dispatch: PurchaseDispatch }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState(() => requestText(purchase, candidate))
   const [feedback, setFeedback] = useState('')
   const field = useRef<HTMLTextAreaElement>(null)
   const regionId = useId()
+  const supplierId = candidate.supplier.id
+  const submitted = dispatch.job?.supplierId === supplierId ? dispatch.job : null
+  const text = submitted?.text ?? draft
+  const sendError = dispatch.sendError?.supplierId === supplierId ? dispatch.sendError.message : ''
+  let buttonText = 'Отправить'
+  if (dispatch.sending === supplierId) buttonText = 'Отправляем…'
+  else if (submitted) buttonText = dispatchLabel[submitted.status]
+  else if (dispatch.status) buttonText = 'Закупка уже отправлена'
+
   async function copy() {
     try {
-      await navigator.clipboard.writeText(draft)
+      await navigator.clipboard.writeText(text)
       setFeedback('Текст скопирован')
     } catch {
       field.current?.focus()
@@ -32,17 +42,21 @@ function RequestDraft({ purchase, candidate }: { purchase: PurchaseDetail; candi
     </button>
     <div id={regionId} hidden={!open}>
       <label className="pu-field">Текст запроса
-        <textarea ref={field} rows={8} value={draft} onChange={event => { setDraft(event.target.value); setFeedback('') }} />
+        <textarea ref={field} rows={8} maxLength={8000} value={text} readOnly={Boolean(submitted) || dispatch.sending === supplierId} onChange={event => { setDraft(event.target.value); setFeedback('') }} />
       </label>
+      <p className="pu-demo-hint">Демоотправка запускает обработку одного запроса на закупку, без письма поставщику.</p>
       <div className="pu-actions">
-        <button className="pu-btn" type="button" disabled={!draft.trim()} onClick={copy}><Copy size={15} aria-hidden />Скопировать запрос</button>
+        <button className="pu-btn pu-primary" type="button" disabled={Boolean(dispatch.status || dispatch.sending) || !text.trim()}
+          onClick={() => dispatch.send(supplierId, text)}><Send size={15} aria-hidden />{buttonText}</button>
+        <button className="pu-btn" type="button" disabled={!text.trim()} onClick={copy}><Copy size={15} aria-hidden />Скопировать запрос</button>
         <span className="pu-feedback" role="status">{feedback}</span>
       </div>
+      {sendError && <p className="pu-error" role="alert">{sendError}</p>}
     </div>
   </section>
 }
 
-export function CandidateEditor({ candidate, purchase, onRemove }: { candidate: Candidate; purchase: PurchaseDetail; onRemove: () => void }) {
+export function CandidateEditor({ candidate, purchase, dispatch, onRemove }: { candidate: Candidate; purchase: PurchaseDetail; dispatch: PurchaseDispatch; onRemove: () => void }) {
   const [base, setBase] = useState(candidate)
   const [showTerms, setShowTerms] = useState(false)
   const [status, setStatus] = useState(candidate.status)
@@ -122,7 +136,7 @@ export function CandidateEditor({ candidate, purchase, onRemove }: { candidate: 
       <span className="pu-feedback pu-editor-feedback" role="status">{saved && <><Check size={15} aria-hidden />Изменения сохранены</>}</span>
     </form>
     {showTerms && <OfferDialog entry={{ supplier, offer }} onClose={() => setShowTerms(false)} />}
-    <RequestDraft key={offer.id} candidate={base} purchase={purchase} />
+    <RequestDraft key={offer.id} candidate={base} purchase={purchase} dispatch={dispatch} />
     <button type="button" className="pu-remove" onClick={onRemove} disabled={busy}>Убрать поставщика</button>
   </article>
 }

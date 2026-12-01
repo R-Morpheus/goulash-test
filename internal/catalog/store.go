@@ -39,6 +39,12 @@ var buyerSchema string
 //go:embed migrations/007_browser_purchases.sql
 var browserPurchaseSchema string
 
+//go:embed migrations/008_dispatch_jobs.sql
+var dispatchJobsSchema string
+
+//go:embed migrations/009_large_demo_catalog.sql
+var largeDemoCatalogSchema string
+
 func (s Store) Migrate(ctx context.Context) error {
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		// The importer and HTTP server can start at the same time.
@@ -51,7 +57,7 @@ func (s Store) Migrate(ctx context.Context) error {
 		for _, migration := range []struct {
 			version int
 			sql     string
-		}{{1, initialSchema}, {2, offerTermsSchema}, {3, purchaseSchema}, {4, candidateRevisionSchema}, {5, demoCatalogSchema}, {6, buyerSchema}, {7, browserPurchaseSchema}} {
+		}{{1, initialSchema}, {2, offerTermsSchema}, {3, purchaseSchema}, {4, candidateRevisionSchema}, {5, demoCatalogSchema}, {6, buyerSchema}, {7, browserPurchaseSchema}, {8, dispatchJobsSchema}, {9, largeDemoCatalogSchema}} {
 			var applied bool
 			if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM catalog_migrations WHERE version = $1)", migration.version).Scan(&applied); err != nil {
 				return err
@@ -204,8 +210,14 @@ func (s Store) Search(ctx context.Context, f Filter) ([]Offer, error) {
 }
 
 func (s Store) SearchWithSuppliers(ctx context.Context, f Filter) ([]SupplierOffer, error) {
+	offers, _, err := s.SearchPage(ctx, f)
+	return offers, err
+}
+
+// SearchPage reads one extra record to discover the next page without counting the entire catalog.
+func (s Store) SearchPage(ctx context.Context, f Filter) ([]SupplierOffer, *int, error) {
 	if !SupportsDestination(f.Destination) {
-		return []SupplierOffer{}, nil
+		return []SupplierOffer{}, nil, nil
 	}
 	if f.Limit <= 0 || f.Limit > 100 {
 		f.Limit = 100
@@ -213,7 +225,7 @@ func (s Store) SearchWithSuppliers(ctx context.Context, f Filter) ([]SupplierOff
 	query := searchText(f.Query)
 	category := searchText(f.Category)
 	if (strings.TrimSpace(f.Query) != "" && query == "") || (strings.TrimSpace(f.Category) != "" && category == "") {
-		return []SupplierOffer{}, nil
+		return []SupplierOffer{}, nil, nil
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT `+offerColumns+", "+supplierColumns+`
 		FROM offers o JOIN suppliers s ON s.id = o.supplier_id
@@ -223,13 +235,21 @@ func (s Store) SearchWithSuppliers(ctx context.Context, f Filter) ([]SupplierOff
 		  AND ($5 = '' OR o.supplier_id = $5)
 		  AND ($6 = '' OR o.unit = $6)
 		ORDER BY o.search_name COLLATE "C", o.id
-		LIMIT $4`, query, category, strings.TrimSpace(f.Destination) != "", f.Limit, f.SupplierID, f.Unit)
+		LIMIT $4 OFFSET $7`, query, category, strings.TrimSpace(f.Destination) != "", f.Limit+1, f.SupplierID, f.Unit, f.Offset)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (SupplierOffer, error) {
+	offers, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (SupplierOffer, error) {
 		var m SupplierOffer
 		err := row.Scan(append(m.Offer.scanFields(), m.Supplier.scanFields()...)...)
 		return m, err
 	})
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(offers) > f.Limit {
+		next := f.Offset + f.Limit
+		return offers[:f.Limit], &next, nil
+	}
+	return offers, nil, nil
 }

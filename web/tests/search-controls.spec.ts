@@ -16,7 +16,7 @@ test('сброс очищает поиск, черновик и сравнени
   await expect(search.getByRole('combobox', { name: 'Куда доставить' })).toHaveText('Все направления');
   await expect(search.getByRole('combobox', { name: 'Единица' })).toHaveText('Все единицы');
   await expect(result.getByRole('checkbox', { checked: true })).toHaveCount(0);
-  await expect(result.getByRole('heading', { name: 'Вода питьевая негазированная' }).first()).toBeVisible();
+  await expect(result.getByRole('heading', { name: 'Апельсины столовые' }).first()).toBeVisible();
 
   // An unsubmitted draft can exist while the applied search is already empty.
   await result.getByRole('checkbox').first().check();

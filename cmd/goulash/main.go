@@ -15,6 +15,7 @@ import (
 
 	"goulash-test/internal/catalog"
 	"goulash-test/internal/httpapi"
+	"goulash-test/internal/jobs"
 )
 
 func main() {
@@ -39,12 +40,12 @@ func run(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-	case "serve", "healthcheck":
+	case "serve", "healthcheck", "worker":
 		if len(args) > 1 {
-			return errors.New("usage: goulash [serve|import [supplier-id]|healthcheck]")
+			return errors.New("usage: goulash [serve|import [supplier-id]|healthcheck|worker]")
 		}
 	default:
-		return errors.New("usage: goulash [serve|import [supplier-id]|healthcheck]")
+		return errors.New("usage: goulash [serve|import [supplier-id]|healthcheck|worker]")
 	}
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -74,6 +75,9 @@ func run(ctx context.Context, args []string) error {
 	cancel()
 	if err != nil {
 		return fmt.Errorf("initialize catalog: %w", err)
+	}
+	if command == "worker" {
+		return jobs.Run(ctx, store, os.Getenv("AMQP_URL"))
 	}
 	if command == "import" {
 		return importSources(ctx, sources, store.Import)

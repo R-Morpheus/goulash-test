@@ -2,9 +2,12 @@ import type { Offer, Supplier } from './types'
 
 export type PurchaseContext = { query: string; destination: string; quantity?: number; unit?: string }
 export type ContactStatus = 'new' | 'contacted' | 'awaiting_quote' | 'declined'
+export type DispatchStatus = 'queued' | 'processing' | 'completed'
+export type DispatchJob = { id: string; supplierId: string; text: string; status: DispatchStatus; queuedAt: string; startedAt?: string; completedAt?: string }
 export type PurchaseSummary = PurchaseContext & {
   id: string
   name: string
+  dispatchStatus?: DispatchStatus
   candidateCount: number
   createdAt: string
   updatedAt: string
@@ -27,9 +30,10 @@ export class PurchaseError extends Error {
   }
 }
 
-async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+async function request<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, {
     method,
+    signal,
     credentials: 'same-origin',
     cache: 'no-store',
     headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -60,6 +64,10 @@ export function listPurchases() {
 }
 
 export const getPurchase = (id: string) => request<PurchaseDetail>(purchaseURL(id))
+export const getDispatch = (id: string, signal?: AbortSignal) =>
+  request<{ job: DispatchJob | null }>(purchaseURL(id) + '/dispatch', 'GET', undefined, signal)
+export const submitDispatch = (id: string, supplierId: string, text: string) =>
+  request<{ job: DispatchJob }>(purchaseURL(id) + '/dispatch', 'POST', { supplierId, text })
 export const getPurchaseComparison = (id: string) => request<{ items: ComparisonItem[] }>(purchaseURL(id) + '/comparison')
 export const createPurchase = (data: PurchaseContext & { id: string; name: string; offerId: string }) =>
   request<PurchaseDetail>(root, 'POST', { ...data, unit: data.quantity === undefined ? undefined : data.unit })

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Goulash · API каталога поставщиков
-  version: 0.7.0
+  version: 0.8.0
   description: |
     Поиск по открытым прайсам и демонстрационному каталогу продуктов. Профили вымышленных компаний помечены profile.demo.
     Начните с GET /api/v1/offers и запроса «какао». Используйте id и supplierId
@@ -69,6 +69,10 @@ paths:
           in: query
           description: Максимальное число предложений в ответе.
           schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - name: offset
+          in: query
+          description: Число пропускаемых предложений в текущей выборке. Порядок задаётся названием и идентификатором.
+          schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}
       responses:
         '200':
           description: Список найденных предложений. Пустая выдача содержит пустой массив.
@@ -78,6 +82,10 @@ paths:
                 type: object
                 required: [items, suppliers]
                 properties:
+                  nextOffset:
+                    type: integer
+                    minimum: 1
+                    description: Смещение для следующей страницы с теми же фильтрами. На последней странице отсутствует.
                   suppliers:
                     type: object
                     additionalProperties: {$ref: '#/components/schemas/Supplier'}
@@ -195,6 +203,43 @@ paths:
         '204': {description: Закупка удалена.}
         '403': {$ref: '#/components/responses/ForbiddenOrigin'}
         '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/v1/purchases/{id}/dispatch:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseID'
+    get:
+      operationId: getPurchaseDispatch
+      tags: [Закупки]
+      summary: Получить состояние демонстрационной отправки
+      security: [{visitorCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/DispatchState'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+    post:
+      operationId: enqueuePurchaseDispatch
+      tags: [Закупки]
+      summary: Поставить запрос поставщику в очередь демонстрационной обработки
+      description: Для каждой закупки создаётся одно задание. Повтор возвращает исходного поставщика, текст и актуальное состояние задания. Обработка моделируется локально.
+      security: [{visitorCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [supplierId, text]
+              additionalProperties: false
+              properties:
+                supplierId: {type: string, minLength: 1, maxLength: 160}
+                text: {type: string, minLength: 1, maxLength: 8000}
+      responses:
+        '202': {$ref: '#/components/responses/DispatchState'}
+        '400': {$ref: '#/components/responses/BadInput'}
+        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/BodyTooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMedia'}
         '500': {$ref: '#/components/responses/InternalError'}
   /api/v1/purchases/{id}/comparison:
     get:
@@ -373,6 +418,15 @@ components:
             required: [status]
             properties:
               status: {type: string, enum: [ok]}
+    DispatchState:
+      description: Текущее задание. При чтении закупки до первой отправки job равно null.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [job]
+            properties:
+              job: {$ref: '#/components/schemas/DispatchJob'}
     NotFound:
       description: Запись отсутствует или недоступна этому посетителю.
       content:
@@ -384,6 +438,21 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    DispatchStatus:
+      type: string
+      enum: [queued, processing, completed]
+    DispatchJob:
+      type: object
+      nullable: true
+      required: [id, supplierId, text, status, queuedAt]
+      properties:
+        id: {type: string, format: uuid}
+        supplierId: {type: string}
+        text: {type: string, minLength: 1, maxLength: 8000}
+        status: {$ref: '#/components/schemas/DispatchStatus'}
+        queuedAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        completedAt: {type: string, format: date-time}
     CreatePurchase:
       type: object
       additionalProperties: false
@@ -411,6 +480,7 @@ components:
         destination: {type: string}
         quantity: {type: integer, format: int64, minimum: 0, description: 0 для черновика без количества.}
         unit: {type: string, enum: [kg, l, pcs, pack-50g, '']}
+        dispatchStatus: {$ref: '#/components/schemas/DispatchStatus'}
         candidateCount: {type: integer, format: int64, minimum: 0}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}

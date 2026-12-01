@@ -67,7 +67,7 @@ type ImportData struct {
 
 type Filter struct {
 	Query, Category, Destination, SupplierID, Unit string
-	Limit                                          int
+	Limit, Offset                                  int
 }
 
 func SupportsDestination(s string) bool {

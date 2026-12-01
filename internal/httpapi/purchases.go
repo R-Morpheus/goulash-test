@@ -23,6 +23,8 @@ const purchasePath = "/api/v1/purchases"
 const ownerCookie = "goulash_purchases"
 
 type purchaseStore interface {
+	GetDispatch(context.Context, string, string) (*catalog.DispatchJob, error)
+	QueueDispatch(context.Context, string, string, string, string) (*catalog.DispatchJob, error)
 	ListPurchases(context.Context, string) ([]catalog.Purchase, error)
 	GetPurchase(context.Context, string, string) (catalog.PurchaseDetail, error)
 	CreatePurchase(context.Context, string, catalog.PurchaseInput) (catalog.PurchaseDetail, error)
@@ -44,6 +46,8 @@ func registerPurchases(mux *http.ServeMux, store purchaseStore, secureCookies bo
 	routes.HandleFunc("POST "+purchasePath, api.create)
 	routes.HandleFunc("GET "+purchasePath+"/{id}", api.detail)
 	routes.HandleFunc("GET "+purchasePath+"/{id}/comparison", api.comparison)
+	routes.HandleFunc("GET "+purchasePath+"/{id}/dispatch", api.dispatchStatus)
+	routes.HandleFunc("POST "+purchasePath+"/{id}/dispatch", api.dispatch)
 	routes.HandleFunc("DELETE "+purchasePath+"/{id}", api.deletePurchase)
 	const candidatePath = purchasePath + "/{id}/candidates/{supplierId}"
 	routes.HandleFunc("PUT "+candidatePath, api.putCandidate)

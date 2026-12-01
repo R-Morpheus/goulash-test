@@ -101,3 +101,14 @@
 .pu-recent li + li { border-top: 1px solid var(--line); }
 .pu-recent a { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 0; color: var(--green); overflow-wrap: anywhere; }
 .pu-recent small { color: var(--muted); }
+
+.pu-demo-hint { margin: 0 0 12px; color: var(--muted); font-size: .86rem; line-height: 1.5; }
+.pu-dispatch { display: grid; gap: 12px; padding: 14px 16px; margin: 0 0 18px; border: 1px solid #d5e0d1; background: #f0f5ee; border-radius: 12px; }
+.pu-dispatch-state { display: flex; align-items: flex-start; gap: 12px; color: var(--green); }
+.pu-dispatch-state > svg { flex: none; margin-top: 2px; }
+.pu-dispatch-state small, .pu-dispatch-state strong, .pu-dispatch-state span { display: block; }
+.pu-dispatch-state strong { margin-block: 3px; }
+.pu-dispatch-state span { color: var(--muted); font-size: .85rem; }
+.pu-list-meta .pu-status { display: block; width: fit-content; margin: 0 0 6px auto; }
+.pu-dispatch-processing, .pu-dispatch-queued { color: #794c1f; background: #fae9cf; }
+@media (max-width: 590px) { .pu-list-meta .pu-status { margin-inline: 0; } }

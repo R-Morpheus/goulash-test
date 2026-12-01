@@ -7,10 +7,10 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const purchaseColumns = "p.id, p.name, p.query, p.destination, p.quantity, p.unit, p.created_at, p.updated_at"
+const purchaseColumns = "p.id, p.name, p.query, p.destination, p.quantity, p.unit, p.created_at, p.updated_at, COALESCE((SELECT j.status FROM purchase_dispatch_jobs j WHERE j.owner_key=p.owner_key AND j.purchase_id=p.id), '')"
 
 func (p *Purchase) scanFields() []any {
-	return []any{&p.ID, &p.Name, &p.Query, &p.Destination, &p.Quantity, &p.Unit, &p.CreatedAt, &p.UpdatedAt}
+	return []any{&p.ID, &p.Name, &p.Query, &p.Destination, &p.Quantity, &p.Unit, &p.CreatedAt, &p.UpdatedAt, &p.DispatchStatus}
 }
 
 func (s Store) ListPurchases(ctx context.Context, owner string) ([]Purchase, error) {

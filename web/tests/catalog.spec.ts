@@ -100,7 +100,7 @@ test('восстанавливается из пустой выдачи и ог�
   await results.getByRole('button', { name: 'Все продукты' }).click();
   await page.getByRole('button', { name: 'Питьевая вода', exact: true }).click();
   const checks = results.getByRole('checkbox', { name: /В сравнение/ });
-  await expect(checks).toHaveCount(12);
+  await expect(checks).toHaveCount(32);
   for (let i = 0; i < 10; i++) await checks.nth(i).check();
   await expect(checks.nth(10)).toBeDisabled();
   await checks.first().uncheck();

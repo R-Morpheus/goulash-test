@@ -65,7 +65,7 @@ func New(store *catalog.Store, secureCookies bool) http.Handler {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		offers, err := store.SearchWithSuppliers(r.Context(), search.filter)
+		offers, nextOffset, err := store.SearchPage(r.Context(), search.filter)
 		if err != nil {
 			storeError(w, err)
 			return
@@ -77,9 +77,10 @@ func New(store *catalog.Store, secureCookies bool) http.Handler {
 			suppliers[row.Supplier.ID] = row.Supplier
 		}
 		writeJSON(w, http.StatusOK, struct {
-			Items     []searchItem                `json:"items"`
-			Suppliers map[string]catalog.Supplier `json:"suppliers"`
-		}{items, suppliers})
+			Items      []searchItem                `json:"items"`
+			Suppliers  map[string]catalog.Supplier `json:"suppliers"`
+			NextOffset *int                        `json:"nextOffset,omitempty"`
+		}{items, suppliers, nextOffset})
 	})
 	mux.HandleFunc("GET /api/v1/offers/{id}", func(w http.ResponseWriter, r *http.Request) {
 		offer, err := store.GetOffer(r.Context(), r.PathValue("id"))
@@ -178,7 +179,7 @@ func parseSearch(raw string) (searchOptions, error) {
 	}
 	for key, entries := range values {
 		switch key {
-		case "q", "category", "supplierId", "offerUnit", "destination", "limit", "quantity", "unit":
+		case "q", "category", "supplierId", "offerUnit", "destination", "limit", "offset", "quantity", "unit":
 		default:
 			return search, fmt.Errorf("unknown query parameter %q", key)
 		}
@@ -211,6 +212,13 @@ func parseSearch(raw string) (searchOptions, error) {
 			return search, errors.New("limit must be an integer from 1 to 100")
 		}
 		search.filter.Limit = limit
+	}
+	if values.Has("offset") {
+		offset, err := strconv.ParseInt(values.Get("offset"), 10, 32)
+		if err != nil || offset < 0 {
+			return search, errors.New("offset must be a non-negative 32-bit integer")
+		}
+		search.filter.Offset = int(offset)
 	}
 	if values.Has("quantity") || values.Has("unit") {
 		quantity, err := strconv.ParseInt(values.Get("quantity"), 10, 64)
