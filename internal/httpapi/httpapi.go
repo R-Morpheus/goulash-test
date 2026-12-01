@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -29,7 +30,11 @@ var docs []byte
 
 func New(store *catalog.Store) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /{$}", http.RedirectHandler("/docs/", http.StatusTemporaryRedirect))
+	webDir := os.Getenv("GOULASH_WEB_DIR")
+	if webDir == "" {
+		webDir = "web/dist"
+	}
+	mux.Handle("GET /", http.FileServer(http.Dir(webDir)))
 	mux.HandleFunc("GET /docs/{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(docs)

@@ -4,6 +4,8 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -108,6 +110,40 @@ func TestStaticRoutes(t *testing.T) {
 		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tc.path, nil))
 		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), tc.content) {
 			t.Errorf("unexpected response for %s (HTTP %d)", tc.path, w.Code)
+		}
+	}
+}
+
+func TestBuiltWeb(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("GOULASH_WEB_DIR", dir)
+	if err := os.Mkdir(filepath.Join(dir, "assets"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for path, content := range map[string]string{
+		"index.html":    "<html lang=\"ru\"><div id=\"root\"></div></html>",
+		"assets/app.js": "document.getElementById('root')",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, path), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handler := New(&catalog.Store{})
+	for _, tc := range []struct {
+		path   string
+		status int
+		text   string
+	}{
+		{"/?q=cocoa", http.StatusOK, "id=\"root\""},
+		{"/assets/app.js", http.StatusOK, "document.getElementById"},
+		{"/assets/missing.js", http.StatusNotFound, "404"},
+		{"/api/v1/missing", http.StatusNotFound, "404"},
+		{"/docs/", http.StatusOK, "SwaggerUIBundle"},
+	} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, tc.path, nil))
+		if response.Code != tc.status || !strings.Contains(response.Body.String(), tc.text) {
+			t.Errorf("%s returned %d: %s", tc.path, response.Code, response.Body)
 		}
 	}
 }
