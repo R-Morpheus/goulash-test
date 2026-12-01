@@ -106,9 +106,12 @@ export function CandidateEditor({ candidate, purchase, onRemove }: { candidate: 
           onChange={value => { setStatus(value as ContactStatus); setSaved(false) }} />
       </div>
       <label className="pu-field">Заметка
-        <textarea rows={2} maxLength={2000} value={note} disabled={busy} onChange={event => { setNote(event.target.value); setSaved(false) }}
-          placeholder="Например, когда поставщик обещал прислать КП" />
+        <textarea rows={1} maxLength={2000} value={note} disabled={busy} onChange={event => { setNote(event.target.value); setSaved(false) }}
+          placeholder="Например, срок ответа" />
       </label>
+      <button type="submit" className="pu-btn pu-primary pu-editor-save" disabled={busy || !dirty}>
+        {busy ? 'Сохраняем…' : conflict ? 'Сохранить мою версию' : 'Сохранить изменения'}
+      </button>
       {conflict && <div className="pu-conflict" role="alert">
         <strong>Другая вкладка уже обновила карточку.</strong>
         <p>Сохранённый статус — {statuses[conflict.status]}. Заметка — {conflict.note || 'пусто'}.</p>
@@ -116,10 +119,7 @@ export function CandidateEditor({ candidate, purchase, onRemove }: { candidate: 
         <button type="button" className="pu-btn" disabled={busy} onClick={() => { adopt(conflict); setSaved(false) }}>Загрузить сохранённое</button>
       </div>}
       {error && <p className="pu-error" role="alert">{error}</p>}
-      <div className="pu-actions">
-        <button type="submit" className="pu-btn pu-primary" disabled={busy || !dirty}>{busy ? 'Сохраняем…' : conflict ? 'Сохранить мою версию' : 'Сохранить изменения'}</button>
-        <span className="pu-feedback" role="status">{saved && <><Check size={15} aria-hidden />Изменения сохранены</>}</span>
-      </div>
+      <span className="pu-feedback pu-editor-feedback" role="status">{saved && <><Check size={15} aria-hidden />Изменения сохранены</>}</span>
     </form>
     {showTerms && <OfferDialog entry={{ supplier, offer }} onClose={() => setShowTerms(false)} />}
     <RequestDraft key={offer.id} candidate={base} purchase={purchase} />
