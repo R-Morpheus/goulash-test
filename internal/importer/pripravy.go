@@ -1,4 +1,3 @@
-// Package importer reads the public bakery price list published by Приправы-Оптом.ру.
 package importer
 
 import (
@@ -6,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net/http"
 	"net/mail"
 	"regexp"
 	"strconv"
@@ -22,7 +20,6 @@ const (
 	website    = "https://pripravy-optom.ru"
 	sourceURL  = website + "/specii-dlya-pekaren/"
 	supplierID = "pripravy-optom"
-	maxBytes   = 2 << 20
 )
 
 var (
@@ -34,35 +31,9 @@ var (
 
 // Fetch retrieves a complete price list. Any malformed row rejects the snapshot.
 func Fetch(ctx context.Context) (catalog.ImportData, error) {
-	client := &http.Client{
-		Timeout: 20 * time.Second,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if req.URL.Scheme != "https" || req.URL.Host != "pripravy-optom.ru" || len(via) > 3 {
-				return fmt.Errorf("unexpected price list redirect")
-			}
-			return nil
-		},
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, sourceURL, nil)
-	if err != nil {
-		return catalog.ImportData{}, err
-	}
-	req.Header.Set("User-Agent", "GoulashTest/1.0 (supplier catalog importer)")
-	req.Header.Set("Accept", "text/html")
-	resp, err := client.Do(req)
+	body, err := fetchHTML(ctx, sourceURL)
 	if err != nil {
 		return catalog.ImportData{}, fmt.Errorf("fetch price list: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return catalog.ImportData{}, fmt.Errorf("price list returned HTTP %d", resp.StatusCode)
-	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBytes+1))
-	if err != nil {
-		return catalog.ImportData{}, fmt.Errorf("read price list: %w", err)
-	}
-	if len(body) > maxBytes {
-		return catalog.ImportData{}, fmt.Errorf("price list exceeds %d bytes", maxBytes)
 	}
 	return parse(bytes.NewReader(body), time.Now().UTC())
 }
@@ -157,10 +128,15 @@ func parseOffer(row *goquery.Selection, date string, checkedAt time.Time) (catal
 		}
 		prices = append(prices, catalog.Price{MinQuantity: 5, UnitPriceKopecks: kopecks})
 	}
-	return catalog.Offer{
+	offer := catalog.Offer{
 		ID: supplierID + "-" + slug[1], SupplierID: supplierID, Name: name, Category: "bakery-ingredients",
 		Unit: unit, Prices: prices, SourceURL: sourceURL, CheckedAt: checkedAt, PriceListDate: date,
-	}, nil
+		TermsURLs: []string{website + link.AttrOr("href", "")},
+	}
+	if country := normalize(row.Find(".c-country").Text()); country != "" && country != "—" {
+		offer.OrderNote = "Страна происхождения по прайсу — " + country + "."
+	}
+	return offer, nil
 }
 
 func normalize(s string) string { return strings.Join(strings.Fields(s), " ") }

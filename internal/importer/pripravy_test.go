@@ -26,6 +26,9 @@ func TestParseProductUnitsAndTiers(t *testing.T) {
 		t.Fatalf("got %d offers", len(data.Offers))
 	}
 	cocoa, vanilla := data.Offers[0], data.Offers[1]
+	if !strings.Contains(cocoa.OrderNote, "Малайзия") || !reflect.DeepEqual(cocoa.TermsURLs, []string{website + "/specii/kakao-poroshok/"}) {
+		t.Fatalf("missing product provenance: %+v", cocoa)
+	}
 	if cocoa.ID != "pripravy-optom-kakao-poroshok" || cocoa.Unit != "kg" ||
 		!reflect.DeepEqual(cocoa.Prices, []catalog.Price{{MinQuantity: 1, UnitPriceKopecks: 149600}, {MinQuantity: 5, UnitPriceKopecks: 145100}}) {
 		t.Fatalf("unexpected cocoa: %+v", cocoa)
