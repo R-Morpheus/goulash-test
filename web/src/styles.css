@@ -178,7 +178,7 @@ button { background: transparent; border: 0; }
   .site-header, .site-footer, .workspace > :not([hidden], dialog), .hero, .search-panel,
   .offers-grid, .catalog-state, .pu-title, .pu-list, .pu-card, .pu-empty, .pu-request > div,
   .seller-meta, .seller-panel, .estimate-result, .om-swap-panel, .om-reputation[open] > p,
-  .account-page form, .account-page section, .offer-modal[open], .offer-modal[open]::backdrop {
+  .offer-modal[open], .offer-modal[open]::backdrop {
     animation: surface-in 180ms ease-out;
   }
   .offer-card, .pu-list > li, .select-popup, .score-hint, .workspace [role=alert],

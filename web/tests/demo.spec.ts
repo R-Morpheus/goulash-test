@@ -21,8 +21,11 @@ function comparisonRow(dialog: Locator, name: string) {
   return dialog.getByRole('row').filter({ has: dialog.page().getByRole('rowheader', { name, exact: true }) });
 }
 
-test('двенадцать поставщиков воды, десять колонок сравнения и замена в каталоге', async ({ page }) => {
+test('двенадцать поставщиков воды, десять колонок сравнения и замена в каталоге', async ({ page, context }) => {
+  await context.setGeolocation({ latitude: 55.79, longitude: 49.12, accuracy: 80 });
+  await context.grantPermissions(['geolocation']);
   await page.goto('/');
+  await expect(page.getByRole('button', { name: /^Место доставки:/ })).toHaveText('Казань');
   await page.getByRole('button', { name: 'Питьевая вода', exact: true }).click();
   await expect(page.getByRole('article')).toHaveCount(12);
   await page.getByRole('button', { name: 'Сравнить 10 поставщиков' }).click();

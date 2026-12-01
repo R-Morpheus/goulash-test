@@ -43,10 +43,6 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
 // Share the first in-flight request so simultaneous mounts use one anonymous session.
 let pendingList: Promise<PurchaseSummary[]> | undefined
 let initialized = false
-export function resetPurchaseSession() {
-  pendingList = undefined
-  initialized = false
-}
 const readList = () => request<{ items: PurchaseSummary[] }>(root)
 export function listPurchases() {
   if (pendingList) return pendingList

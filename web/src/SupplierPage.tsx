@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, MapPin, Package, Star, Truck } from 'lucide-react';
 import { getSupplier, searchCatalog } from './api';
 import { OfferDialog } from './Dialogs';
@@ -8,9 +8,9 @@ import { cities, cityLabel, ratingLabel, rub, supplierReputation, unitLabel, typ
 import type { PurchaseContext } from './purchaseApi';
 import './supplier.css';
 
-type Props = { id: string; preferredCity: string; onSave: (entry: Entry, context: PurchaseContext) => void };
+type Props = { id: string; preferredCity: string; routeCity: string | null; cityChange: number; onSave: (entry: Entry, context: PurchaseContext) => void };
 
-function ShippingEstimate({ id, offers, initialCity }: { id: string; offers: Offer[]; initialCity: string }) {
+function ShippingEstimate({ id, offers, initialCity, cityChange }: { id: string; offers: Offer[]; initialCity: string; cityChange: number }) {
   const localCities = cities.filter(city => city.value && city.value !== 'RU');
   const params = new URLSearchParams(window.location.search);
   const search = params.get('q')?.trim().toLocaleLowerCase('ru');
@@ -21,29 +21,41 @@ function ShippingEstimate({ id, offers, initialCity }: { id: string; offers: Off
     ? requested : first.packQuantity || 1;
   const [product, setProduct] = useState(first.id);
   const offer = offers.find(item => item.id === product)!;
-  const [city, setCity] = useState(initialCity);
+  const [overrideCity, setOverrideCity] = useState<string | null>(null);
+  const city = overrideCity ?? initialCity;
   const [amount, setAmount] = useState(String(initialAmount));
-  const [request, setRequest] = useState<{ city: string; product: string; amount: number; unit: string } | null>({
-    city: initialCity, product: first.id, amount: initialAmount, unit: first.unit,
+  const [request, setRequest] = useState<{ city: string | null; product: string; amount: number; unit: string } | null>({
+    city: null, product: first.id, amount: initialAmount, unit: first.unit,
   });
   const [answer, setAnswer] = useState<Offer | null>(null);
   const [error, setError] = useState('');
+  const destination = request?.city ?? initialCity;
+  const previousCityChange = useRef(cityChange);
+  useEffect(() => {
+    if (previousCityChange.current === cityChange) return;
+    previousCityChange.current = cityChange;
+    setOverrideCity(null);
+    const quantity = Number(amount);
+    setRequest(Number.isInteger(quantity) && quantity > 0 && quantity <= 1_000_000
+      ? { city: null, product, amount: quantity, unit: offer.unit } : null);
+  }, [cityChange, amount, product, offer.unit]);
   function reset() { setRequest(null); setAnswer(null); setError(''); }
   useEffect(() => {
-    if (!request) return;
+    setAnswer(null); setError('');
+    if (!request || !destination) return;
     const controller = new AbortController();
-    const params = new URLSearchParams({ supplierId: id, quantity: String(request.amount), unit: request.unit, destination: request.city });
+    const params = new URLSearchParams({ supplierId: id, quantity: String(request.amount), unit: request.unit, destination });
     searchCatalog(params.toString(), controller.signal).then(result => {
       if (controller.signal.aborted) return;
       const item = result.find(entry => entry.offer.id === request.product);
       if (item) setAnswer(item.offer); else setError('Предложение больше недоступно.');
     }).catch(() => { if (!controller.signal.aborted) setError('Не удалось получить расчёт. Попробуйте ещё раз.'); });
     return () => controller.abort();
-  }, [request, id]);
+  }, [request, destination, id]);
 
   function submit(e: FormEvent) {
     e.preventDefault(); setAnswer(null); setError('');
-    setRequest({ city, product, amount: Number(amount), unit: offer.unit });
+    if (city) setRequest({ city: overrideCity, product, amount: Number(amount), unit: offer.unit });
   }
   return <section className="seller-panel seller-estimate">
     <h2><Truck aria-hidden size={21} /> Расчёт доставки</h2>
@@ -51,15 +63,16 @@ function ShippingEstimate({ id, offers, initialCity }: { id: string; offers: Off
       <div className="search-field seller-product"><span>Товар</span><SelectMenu label="Товар для расчёта" value={product}
         options={offers.map(item => ({ value: item.id, label: item.name }))}
         onChange={value => { reset(); setProduct(value); setAmount(String(offers.find(item => item.id === value)?.packQuantity || 1)); }} /></div>
-      <div className="search-field"><span>Куда доставить</span><SelectMenu label="Город получателя" value={city} options={localCities}
-        onChange={value => { reset(); setCity(value); }} /></div>
+      <div className="search-field"><span>Куда доставить</span><SelectMenu label="Город получателя" value={city} options={[{ value: '', label: 'Выберите город' }, ...localCities]}
+        onChange={value => { reset(); setOverrideCity(value); }} /></div>
       <label className="search-field"><span>Объём, {unitLabel(offer.unit)}</span>
         <span className="field-control"><input type="number" min={1} max={1000000} step={1} required value={amount}
           onChange={e => { reset(); setAmount(e.target.value); }} /></span></label>
-      <button className="compare-button" type="submit">Рассчитать</button>
+      <button className="compare-button" type="submit" disabled={!city}>Рассчитать</button>
     </form>
     {error && <p role="alert">{error}</p>}
-    {request && !error && !answer && <p role="status">Рассчитываем доставку…</p>}
+    {!city && <p className="pu-muted">Для расчёта выберите город получения.</p>}
+    {request && destination && !error && !answer && <p role="status">Рассчитываем доставку…</p>}
     {answer && <div className="estimate-result" role="status">{answer.delivery
       ? <><div><span>Доставка до города · {cityLabel(answer.delivery.toCity)}</span><strong>≈ {rub(answer.delivery.costKopecks)}</strong></div>
         <div><span>Срок с учётом отгрузки</span><strong>{answer.delivery.minDays}–{answer.delivery.maxDays} дн.</strong></div>
@@ -70,7 +83,7 @@ function ShippingEstimate({ id, offers, initialCity }: { id: string; offers: Off
   </section>;
 }
 
-export function SupplierPage({ id, preferredCity, onSave }: Props) {
+export function SupplierPage({ id, preferredCity, routeCity, cityChange, onSave }: Props) {
   const [data, setData] = useState<{ supplier: Supplier; offers: Offer[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -85,9 +98,9 @@ export function SupplierPage({ id, preferredCity, onSave }: Props) {
     return () => controller.abort();
   }, [id, attempt]);
 
-  const city = new URLSearchParams(window.location.search).get('destination');
-  const localCity = cities.find(item => item.value && item.value !== 'RU' && item.value === city)?.value;
-  const initialCity = localCity || preferredCity || 'kazan';
+  const name = routeCity?.trim().toLocaleLowerCase('ru');
+  const routeOption = cities.find(item => item.value.toLowerCase() === name || item.label.toLocaleLowerCase('ru') === name);
+  const initialCity = routeCity === null ? preferredCity : routeOption?.value === 'RU' ? '' : routeOption?.value ?? '';
   if (!data) return <section className="catalog-state"><a href="#catalog">В каталог</a>{failed
     ? <><h1>Профиль поставщика недоступен</h1><button onClick={() => setAttempt(n => n + 1)}>Повторить загрузку</button></>
     : <p role="status">Загружаем профиль поставщика…</p>}</section>;
@@ -120,8 +133,8 @@ export function SupplierPage({ id, preferredCity, onSave }: Props) {
         <div><strong>{review.author}</strong><span aria-label={review.rating + ' из 5'}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span></div>
         <p>{review.text}</p></li>)}</ul> : <p className="pu-muted">Пока нет отзывов о поставщике.</p>}
     </section></div>
-    {profile?.demo && offers.length > 0 && <ShippingEstimate key={initialCity} id={id} offers={offers} initialCity={initialCity} />}
+    {profile?.demo && offers.length > 0 && <ShippingEstimate id={id} offers={offers} initialCity={initialCity} cityChange={cityChange} />}
     {detail && <OfferDialog entry={{ supplier, offer: detail }} onClose={() => setDetail(null)}
-      onSave={() => { setDetail(null); onSave({ supplier, offer: detail }, { query: detail.name, destination: localCity || preferredCity }); }} />}
+      onSave={() => { setDetail(null); onSave({ supplier, offer: detail }, { query: detail.name, destination: initialCity }); }} />}
   </div>;
 }

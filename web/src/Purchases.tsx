@@ -9,7 +9,8 @@ import {
   type Candidate, type PurchaseContext, type PurchaseDetail,
 } from './purchaseApi'
 import { contextSummary } from './purchaseText'
-import { formatDate, supplierName, type Entry } from './types'
+import { clearRecentSearches, recentSearches } from './recentSearches'
+import { cityLabel, formatDate, supplierName, unitLabel, type Entry } from './types'
 import './purchases.css'
 
 function useLoad<T>(loader: () => Promise<T>) {
@@ -113,6 +114,21 @@ function candidateCount(count: number) {
   return count + ' ' + (names[forms.select(count)] ?? 'поставщиков')
 }
 
+function RecentSearches() {
+  const [items, setItems] = useState(recentSearches)
+  if (!items.length) return null
+  return <details className="pu-recent">
+    <summary>История поиска в этом браузере</summary>
+    <ul>{items.map(query => {
+      const params = new URLSearchParams(query)
+      const unit = params.get('unit') || params.get('offerUnit') || ''
+      const details = [cityLabel(params.get('destination') || ''), [params.get('quantity'), unitLabel(unit)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
+      return <li key={query}><a href={'/?' + query + '#catalog'}>{params.get('q') || 'Все продукты'} <small>{details}</small></a></li>
+    })}</ul>
+    <button type="button" className="pu-btn" onClick={() => { clearRecentSearches(); setItems([]) }}>Очистить историю</button>
+  </details>
+}
+
 function PurchaseList({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, error, retry } = useLoad(listPurchases)
   return <>
@@ -128,6 +144,7 @@ function PurchaseList({ onOpen }: { onOpen: (id: string) => void }) {
       <p>Откройте каталог и сохраните предложение в новую закупку. Здесь появятся выбранные поставщики и ваши заметки.</p>
       <a className="pu-btn pu-primary" href="#catalog">Перейти в каталог<ArrowRight size={16} aria-hidden /></a>
     </div>}
+    <RecentSearches />
   </>
 }
 

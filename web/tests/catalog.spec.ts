@@ -36,7 +36,8 @@ test('закупщик сравнивает две реальные цены н�
   expect(supplierResponse.ok()).toBe(true);
   const supplier: Supplier = await supplierResponse.json();
   expect(supplier.contactEmail).toContain('@');
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseURL!).origin });
+  await context.setGeolocation({ latitude: 55.79, longitude: 49.12, accuracy: 80 });
+  await context.grantPermissions(['geolocation', 'clipboard-read', 'clipboard-write'], { origin: new URL(baseURL!).origin });
 
   await page.goto('/');
   await expect(page.getByRole('searchbox', { name: 'Что закупаем' })).toHaveValue('какао');

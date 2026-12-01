@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { BookmarkPlus, CalendarDays, Check, Columns3, ExternalLink, LoaderCircle, MapPin, RotateCcw, Search, SearchX, Truck } from 'lucide-react';
 import { searchCatalog } from './api';
-import { saveHistory, type HistoryItem } from './accountApi';
+import { rememberSearch } from './recentSearches';
 import { CompareDialog, OfferDialog } from './Dialogs';
 import { cities, cityLabel, formatDate, rub, supplierName, unitLabel, units } from './types';
 import type { Entry, Unit } from './types';
@@ -12,28 +12,28 @@ import type { PurchaseContext } from './purchaseApi';
 
 interface Filters {
   q: string;
-  destination: string;
+  destination: string | null;
   quantity: string;
   unit: Unit | '';
   category: string;
 }
 
-const initial: Filters = { q: 'какао', destination: 'kazan', quantity: '10', unit: 'kg', category: '' };
+const initial: Filters = { q: 'какао', destination: null, quantity: '10', unit: 'kg', category: '' };
 const allProducts: Filters = { q: '', destination: '', quantity: '', unit: '', category: '' };
 const examples: { label: string; filters: Filters }[] = [
   { label: 'Питьевая вода', filters: { ...initial, q: 'вода', quantity: '20', unit: 'l' } },
   { label: 'Молоко', filters: { ...initial, q: 'молоко', unit: 'l' } },
   { label: 'Яйца', filters: { ...initial, q: 'яйца', quantity: '30', unit: 'pcs' } },
   { label: 'Какао-порошок', filters: initial },
-  { label: 'Белый кунжут', filters: { ...initial, q: 'кунжут белый', destination: 'moscow', quantity: '2' } },
-  { label: 'Ваниль', filters: { ...initial, q: 'ваниль', destination: 'saint-petersburg', quantity: '2', unit: 'pack-50g' } },
+  { label: 'Белый кунжут', filters: { ...initial, q: 'кунжут белый', quantity: '2' } },
+  { label: 'Ваниль', filters: { ...initial, q: 'ваниль', quantity: '2', unit: 'pack-50g' } },
   { label: 'Все продукты', filters: allProducts },
 ];
 
-function readFilters(preferredCity: string): Filters {
+function readFilters(): Filters {
   const params = new URLSearchParams(window.location.search);
   if (!['q', 'destination', 'quantity', 'unit', 'offerUnit', 'category'].some(key => params.has(key))) {
-    return { ...initial, destination: preferredCity || initial.destination };
+    return initial;
   }
   const place = (params.get('destination') ?? '').toLocaleLowerCase('ru');
   const destination = cities.find(city => city.value.toLowerCase() === place || city.label.toLocaleLowerCase('ru') === place);
@@ -41,7 +41,7 @@ function readFilters(preferredCity: string): Filters {
   const hasCriteria = ['q', 'quantity', 'unit', 'offerUnit', 'category'].some(key => params.get(key)?.trim());
   return {
     q: (params.get('q') ?? '').slice(0, 160),
-    destination: !params.has('destination') && hasCriteria ? preferredCity : destination?.value ?? '',
+    destination: !params.has('destination') && hasCriteria ? null : destination?.value ?? '',
     quantity: /^\d+$/.test(quantity) && Number(quantity) >= 1 && Number(quantity) <= 1_000_000 ? String(Number(quantity)) : '',
     unit: units.find(item => item.value === (params.get('offerUnit') ?? params.get('unit')))?.value ?? (quantity ? 'kg' : ''),
     category: params.get('category') === 'bakery-ingredients' ? 'bakery-ingredients' : '',
@@ -51,8 +51,10 @@ function readFilters(preferredCity: string): Filters {
 function queryString(filters: Filters) {
   // Keep q even when blank so a shared full-catalog URL differs from the opening example.
   const params = new URLSearchParams({ q: filters.q.trim() });
-  // An explicit choice of all destinations survives a reload even for a buyer with a home city.
-  if (filters.destination || filters.q || filters.quantity || filters.unit || filters.category) params.set('destination', filters.destination);
+  // Missing destination follows the header. An empty destination explicitly searches everywhere.
+  if (filters.destination !== null && (filters.destination || filters.q || filters.quantity || filters.unit || filters.category)) {
+    params.set('destination', filters.destination);
+  }
   if (filters.category) params.set('category', filters.category);
   if (filters.unit) params.set('offerUnit', filters.unit);
   if (filters.quantity && filters.unit) {
@@ -60,12 +62,6 @@ function queryString(filters: Filters) {
     params.set('unit', filters.unit);
   }
   return params.toString();
-}
-
-export function historyQuery(item: HistoryItem) {
-  const unit = units.find(option => option.value === (item.offerUnit || item.unit));
-  return queryString({ q: item.query, destination: item.destination, quantity: item.quantity ? String(item.quantity) : '',
-    unit: unit?.value ?? '', category: item.category ?? '' });
 }
 
 function OfferCard({ entry, checked, limitReached, onToggle, onDetails, onSave }: {
@@ -128,35 +124,43 @@ function OfferCard({ entry, checked, limitReached, onToggle, onDetails, onSave }
   );
 }
 
-type Props = { preferredCity: string; rememberSearch: boolean; onSelectionCountChange: (count: number) => void; compareRequest: number; onSave: (entry: Entry, context: PurchaseContext) => void };
+type Props = { preferredCity: string; cityChange: number; onSelectionCountChange: (count: number) => void; compareRequest: number; onSave: (entry: Entry, context: PurchaseContext) => void };
 type Loaded = { key: string; entries: Entry[]; failed?: boolean };
 
-export default function Catalog({ preferredCity, rememberSearch, onSelectionCountChange, compareRequest, onSave }: Props) {
-  const [applied, setApplied] = useState(() => readFilters(preferredCity));
+export default function Catalog({ preferredCity, cityChange, onSelectionCountChange, compareRequest, onSave }: Props) {
+  const [applied, setApplied] = useState(readFilters);
   const [draft, setDraft] = useState(applied);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
-  const [detail, setDetail] = useState<Entry | null>(null);
+  const [detailId, setDetailId] = useState('');
   const [comparing, setComparing] = useState(false);
-  const [historyFailed, setHistoryFailed] = useState(false);
-  const lastSearch = useRef(0);
+  const lastCityChange = useRef(cityChange);
   const previousRequest = useRef(compareRequest);
-  const query = queryString(applied);
+  const destination = applied.destination ?? preferredCity;
+  const query = queryString({ ...applied, destination });
+  const urlQuery = queryString(applied);
+
+  useEffect(() => {
+    if (lastCityChange.current === cityChange) return;
+    lastCityChange.current = cityChange;
+    setApplied(current => ({ ...current, destination: preferredCity }));
+    setDraft(current => ({ ...current, destination: preferredCity }));
+  }, [cityChange, preferredCity]);
 
   useEffect(() => {
     function restore() {
-      const restored = readFilters(preferredCity);
-      if (queryString(restored) === query) return;
+      const restored = readFilters();
+      if (queryString(restored) === urlQuery) return;
       setDraft(restored);
       setApplied(restored);
       setSelected([]);
-      setDetail(null);
+      setDetailId('');
       setComparing(false);
     }
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
-  }, [query, preferredCity]);
+  }, [urlQuery]);
 
   useEffect(() => {
     const request = new AbortController();
@@ -177,24 +181,20 @@ export default function Catalog({ preferredCity, rememberSearch, onSelectionCoun
 
   function apply(next: Filters, reset = false) {
     const filters = { ...next, q: next.q.trim(), quantity: next.quantity ? String(Number(next.quantity)) : '' };
-    const searchNumber = ++lastSearch.current;
-    setHistoryFailed(false);
-    if (rememberSearch && !reset && Object.values(filters).some(Boolean)) {
-      void saveHistory({ query: filters.q, destination: filters.destination, quantity: Number(filters.quantity),
-        unit: filters.quantity ? filters.unit : '', offerUnit: filters.unit, ...(filters.category && { category: filters.category }) })
-        .catch(() => { if (lastSearch.current === searchNumber) setHistoryFailed(true); });
+    if (!reset && Object.values(filters).some(Boolean)) {
+      rememberSearch(queryString({ ...filters, destination: filters.destination ?? preferredCity }));
     }
     const nextQuery = queryString(filters);
-    if (nextQuery !== query || reset) {
+    if (nextQuery !== urlQuery || reset) {
       const url = new URL(window.location.href);
       url.search = nextQuery;
-      if (nextQuery !== query) window.history.pushState(null, '', url);
+      if (nextQuery !== urlQuery) window.history.pushState(null, '', url);
       else if (url.href !== window.location.href) window.history.replaceState(null, '', url);
       setSelected([]);
       setComparing(false);
-      setDetail(null);
+      setDetailId('');
     }
-    if (nextQuery === query && loaded?.failed) setAttempt(n => n + 1);
+    if (nextQuery === urlQuery && loaded?.failed) setAttempt(n => n + 1);
     setDraft(filters);
     setApplied(filters);
   }
@@ -205,16 +205,17 @@ export default function Catalog({ preferredCity, rememberSearch, onSelectionCoun
   }
 
   function save(entry: Entry) {
-    setDetail(null);
+    setDetailId('');
     onSave(entry, {
       query: applied.q.trim(),
-      destination: applied.destination,
+      destination,
       ...(applied.quantity ? { quantity: Number(applied.quantity), unit: applied.unit } : {}),
     });
   }
 
   const result = loaded?.key === query ? loaded : null;
   const entries = result?.entries ?? [];
+  const detail = entries.find(entry => entry.offer.id === detailId);
   const compared = selected.flatMap(id => entries.filter(item => item.offer.id === id));
   const distinctOffers = entries.filter((entry, i) => entries.findIndex(item => item.offer.supplierId === entry.offer.supplierId) === i);
 
@@ -238,7 +239,7 @@ export default function Catalog({ preferredCity, rememberSearch, onSelectionCoun
                 onChange={e => setDraft({ ...draft, q: e.target.value, category: '' })} /></span>
           </label>
           <div className="search-field city-field"><span>Куда доставить</span>
-            <SelectMenu label="Куда доставить" value={draft.destination} options={cities}
+            <SelectMenu label="Куда доставить" value={draft.destination ?? preferredCity} options={cities}
               onChange={destination => setDraft({ ...draft, destination })} />
           </div>
           <label className="search-field volume-field">
@@ -259,14 +260,10 @@ export default function Catalog({ preferredCity, rememberSearch, onSelectionCoun
         </form>
         <div className="presets" role="group" aria-label="Примеры закупок">
           <span className="presets-label">Быстрый поиск</span>
-          {examples.map(example => {
-            const filters = preferredCity && example.filters.destination
-              ? { ...example.filters, destination: preferredCity } : example.filters;
-            return <button key={example.label} type="button" className="preset-button"
-              aria-pressed={query === queryString(filters)} onClick={() => apply(filters)}>{example.label}</button>;
-          })}
+          {examples.map(example => <button key={example.label} type="button" className="preset-button"
+            aria-pressed={query === queryString({ ...example.filters, destination: example.filters.destination ?? preferredCity })}
+            onClick={() => apply(example.filters)}>{example.label}</button>)}
         </div>
-        {historyFailed && <p role="status">Историю поиска сохранить не удалось. Выдача доступна.</p>}
       </section>
       <section className="results-section" aria-labelledby="results-title" aria-busy={!result}>
         <div className="results-toolbar">
@@ -292,7 +289,7 @@ export default function Catalog({ preferredCity, rememberSearch, onSelectionCoun
         ) : entries.length ? (
           <div className="offers-grid">{entries.map(entry =>
             <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} limitReached={selected.length >= 10 && !compared.some(item => item.offer.supplierId === entry.offer.supplierId)}
-              onToggle={() => toggle(entry)} onDetails={() => setDetail(entry)} onSave={() => save(entry)} />)}</div>
+              onToggle={() => toggle(entry)} onDetails={() => setDetailId(entry.offer.id)} onSave={() => save(entry)} />)}</div>
         ) : (
           <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Предложений не найдено</h3>
             <p>Попробуйте другое название товара или посмотрите предложения по всем направлениям.</p>
@@ -300,7 +297,7 @@ export default function Catalog({ preferredCity, rememberSearch, onSelectionCoun
         )}
         {selected.length === 10 && <p className="selection-limit" role="status"><Check size={15} aria-hidden="true" /> Выбраны 10 поставщиков. Их можно заменить в таблице сравнения.</p>}
       </section>
-      {detail && <OfferDialog entry={detail} onClose={() => setDetail(null)} onSave={() => save(detail)} />}
+      {detail && <OfferDialog entry={detail} onClose={() => setDetailId('')} onSave={() => save(detail)} />}
       {comparing && compared.length >= 2 && <CompareDialog entries={compared} alternatives={entries}
         onAdd={next => toggle(next)}
         onReplace={(oldId, next) => setSelected(current => current.map(id => id === oldId ? next.offer.id : id))}

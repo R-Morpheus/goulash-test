@@ -21,7 +21,7 @@ test('закупщик сохраняет двух поставщиков, во�
   const name = 'Какао для декабрьской выпечки';
   const note = 'Уточнить доставку до склада к пятнице.';
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(baseURL!).origin });
-  await page.goto('/');
+  await page.goto('/?q=какао&destination=kazan&unit=kg&quantity=10#catalog');
   // Saving an offer uses the search that produced it, even if a new search is still being typed.
   await page.getByRole('spinbutton', { name: 'Объём' }).fill('90');
   await saveOffer(page, /Ингерман/i, name);
