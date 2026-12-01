@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Columns3, FolderOpen, Trash2 } from 'lucide-react'
 import { CompareDialog, Modal } from './Dialogs'
 import { searchCatalog } from './api'
-import { SelectMenu } from './SelectMenu'
 import { CandidateEditor } from './PurchaseCandidate'
 import {
   addCandidate, createPurchase, errorText, getPurchase, getPurchaseComparison, listPurchases, removeCandidate, removePurchase,
@@ -59,6 +58,11 @@ export function SavePurchaseDialog({ entry, context, onClose, onOpen }: {
   const selected = purchases?.find(item => item.id === target)
   useEffect(() => { if (saved) openButton.current?.focus() }, [saved])
 
+  function chooseTarget(id: string) {
+    setTarget(id)
+    setError('')
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault()
     if (busy || !purchases) return
@@ -89,18 +93,31 @@ export function SavePurchaseDialog({ entry, context, onClose, onOpen }: {
           <button className="pu-btn" onClick={onClose}>Продолжить поиск</button>
         </div>
       </> : !purchases ? <Loading error={loadError} retry={retry} /> : <form onSubmit={save} className="pu-form">
-        <div className="pu-field"><span>Куда сохранить</span>
-          <SelectMenu label="Куда сохранить" value={target} disabled={busy}
-            options={[{ value: 'new', label: 'Новая закупка' }, ...purchases.map(item => ({ value: item.id, label: item.name }))]}
-            onChange={value => { setTarget(value); setError('') }} />
-        </div>
-        {selected && <p className="pu-context">В закупке сохраняется одно предложение на поставщика. Если он уже добавлен, новый товар заменит прежний. Заметка и статус сохранятся.</p>}
-        {target === 'new' && <label className="pu-field">Название закупки
-          <input required maxLength={120} value={name} onChange={event => setName(event.target.value)} disabled={busy} />
-        </label>}
-        <p className="pu-context">Параметры закупки · {selected ? contextSummary(selected) || 'Без условий поиска' : summary}</p>
+        {purchases.length > 0 && <fieldset className="pu-destinations" disabled={busy}>
+          <legend>Куда сохранить</legend>
+          <div className="pu-destination-list">
+            <label className="pu-destination">
+              <input type="radio" name="destination" value="new" checked={target === 'new'} onChange={() => chooseTarget('new')} />
+              <strong>Создать новую закупку</strong>
+            </label>
+            {purchases.map(item => <label className="pu-destination" key={item.id}>
+              <input type="radio" name="destination" value={item.id} checked={target === item.id}
+                aria-labelledby={'purchase-name-' + item.id} aria-describedby={'purchase-details-' + item.id}
+                onChange={() => chooseTarget(item.id)} />
+              <span><strong id={'purchase-name-' + item.id}>{item.name}</strong>
+                <small id={'purchase-details-' + item.id}>{[contextSummary(item), candidateCount(item.candidateCount)].filter(Boolean).join(' · ')}</small></span>
+            </label>)}
+          </div>
+        </fieldset>}
+        {target === 'new' && <>
+          <label className="pu-field">Название новой закупки
+            <input required maxLength={120} value={name} onChange={event => setName(event.target.value)} disabled={busy} />
+          </label>
+          <p className="pu-context">Параметры закупки · {summary}</p>
+        </>}
+        {selected && <p className="pu-context">Если поставщик уже есть в этой закупке, предложение обновится. Заметка и статус сохранятся.</p>}
         {error && <p className="pu-error" role="alert">{error}</p>}
-        <div className="pu-actions"><button className="pu-btn pu-primary" disabled={busy || (target === 'new' && !name.trim())}>{busy ? 'Сохраняем…' : 'Сохранить'}</button>
+        <div className="pu-actions"><button className="pu-btn pu-primary" disabled={busy || (target === 'new' && !name.trim())}>{busy ? 'Сохраняем…' : target === 'new' ? 'Создать и добавить' : 'Добавить в закупку'}</button>
           <button type="button" className="pu-btn" onClick={onClose} disabled={busy}>Отмена</button>
         </div>
       </form>}

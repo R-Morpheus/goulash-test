@@ -17,6 +17,18 @@
 .pu-dialog-body { display: grid; gap: 15px; }
 .pu-dialog-body p, .pu-load p { margin: 0; line-height: 1.5; }
 .pu-form, .pu-field, .pu-editor, .pu-load { display: grid; gap: 13px; }
+.pu-destinations { min-width: 0; margin: 0; padding: 0; border: 0; }
+.pu-destinations legend { margin-bottom: 7px; padding: 0; font-size: .88rem; font-weight: 580; }
+.pu-destination-list { display: grid; gap: 6px; max-height: min(20rem, 42dvh); overflow-y: auto; }
+.pu-destination { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; }
+.pu-destination:hover { border-color: #9bab9e; }
+.pu-destination:has(:checked) { border-color: #648471; background: #edf3ec; }
+.pu-destination:has(:focus-visible) { outline: 2px solid #aa5027; outline-offset: -2px; }
+.pu-destination input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--green); }
+.pu-destination strong, .pu-destination small { display: block; overflow-wrap: anywhere; }
+.pu-destination strong { font-size: .95rem; font-weight: 600; }
+.pu-destination small { margin-top: 3px; color: var(--muted); line-height: 1.4; }
+.pu-destinations:disabled .pu-destination { cursor: default; opacity: .7; }
 .pu-field { gap: 7px; color: var(--ink); font-size: .88rem; font-weight: 580; }
 .pu-field input, .pu-field select, .pu-field textarea { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid #bdc9be; border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: .96rem; font-weight: 400; line-height: 1.4; }
 .pu-field textarea { resize: vertical; }

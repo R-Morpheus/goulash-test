@@ -8,14 +8,55 @@ async function saveOffer(page: Page, supplier: RegExp, name: string, existing = 
   await offerCard(page, supplier).getByRole('button', { name: 'Добавить в закупку' }).click();
   const dialog = page.getByRole('dialog', { name: 'Сохранить в закупку' });
   if (existing) {
-    await dialog.getByRole('combobox', { name: 'Куда сохранить' }).click();
-    await dialog.getByRole('option', { name, exact: true }).click();
+    await dialog.getByRole('radio', { name, exact: true }).check();
+  } else {
+    await dialog.getByLabel('Название новой закупки').fill(name);
   }
-  else await dialog.getByLabel('Название закупки').fill(name);
-  await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await dialog.getByRole('button', { name: existing ? 'Добавить в закупку' : 'Создать и добавить', exact: true }).click();
   await dialog.getByRole('button', { name: 'Открыть закупку' }).click();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 }
+
+test('на телефоне первая закупка создаётся сразу, а существующую можно выбрать стрелками', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  const catalog = '/?q=вода&destination=kazan&unit=l&quantity=20#catalog';
+  await page.goto(catalog);
+  await offerCard(page, /Волна и зерно/i).getByRole('button', { name: 'Добавить в закупку' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Сохранить в закупку' });
+  const name = dialog.getByLabel('Название новой закупки');
+  const group = dialog.getByRole('group', { name: 'Куда сохранить' });
+  await expect(name).toBeVisible();
+  await expect(group).toHaveCount(0);
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  const existing = 'Вода в Казань';
+  await name.fill(existing);
+  await dialog.getByRole('button', { name: 'Создать и добавить', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Открыть закупку' }).click();
+  await expect(page.getByRole('heading', { name: existing, exact: true })).toBeVisible();
+  const url = page.url();
+  const id = new URL(url).hash.split('/')[1];
+  try {
+    await page.goto(catalog);
+    await offerCard(page, /Белый амбар/i).getByRole('button', { name: 'Добавить в закупку' }).click();
+    const create = group.getByRole('radio', { name: 'Создать новую закупку', exact: true });
+    const saved = group.getByRole('radio', { name: existing, exact: true });
+    await expect(create).toBeChecked();
+    await name.fill('Черновик для второго склада');
+    await create.press('ArrowDown');
+    await expect(saved).toBeChecked();
+    await expect(name).toHaveCount(0);
+    await saved.press('ArrowUp');
+    await expect(name).toHaveValue('Черновик для второго склада');
+    await create.press('ArrowDown');
+    await dialog.getByRole('button', { name: 'Добавить в закупку', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Открыть закупку' }).click();
+    await expect(page).toHaveURL(url);
+    await expect(page.getByRole('article', { name: 'Волна и зерно', exact: true })).toBeVisible();
+    await expect(page.getByRole('article', { name: 'Белый амбар', exact: true })).toBeVisible();
+  } finally {
+    await page.request.delete('/api/v1/purchases/' + id);
+  }
+});
 
 test('закупщик сохраняет двух поставщиков, возвращается к заметке и копирует запрос', async ({ page, context, baseURL }) => {
   const name = 'Какао для декабрьской выпечки';
@@ -98,8 +139,8 @@ test('две вкладки показывают конфликт и позво�
   await card.getByRole('button', { name: 'Подробнее' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Добавить в закупку' }).click();
   const dialog = page.getByRole('dialog', { name: 'Сохранить в закупку' });
-  await dialog.getByLabel('Название закупки').fill('Переговоры в двух вкладках');
-  await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click();
+  await dialog.getByLabel('Название новой закупки').fill('Переговоры в двух вкладках');
+  await dialog.getByRole('button', { name: 'Создать и добавить', exact: true }).click();
   await dialog.getByRole('button', { name: 'Открыть закупку' }).click();
   const editor = page.getByRole('article', { name: /Ингерман/i });
   await expect(editor).toBeVisible();
