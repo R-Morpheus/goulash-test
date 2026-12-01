@@ -62,7 +62,7 @@ func purchaseRequest(t *testing.T, h http.Handler, method, url, body string, coo
 func TestPurchaseCookieAndQuote(t *testing.T) {
 	s := new(purchaseStub)
 	mux := http.NewServeMux()
-	registerPurchases(mux, s)
+	registerPurchases(mux, s, false)
 	list := purchaseRequest(t, mux, "GET", "https://example.test"+purchasePath, "", nil)
 	cookies := list.Result().Cookies()
 	if list.Code != 200 || strings.TrimSpace(list.Body.String()) != `{"items":[]}` || len(cookies) != 1 {
@@ -101,7 +101,7 @@ func TestPurchaseCookieAndQuote(t *testing.T) {
 
 func TestPurchaseRequestsRejectInvalidInput(t *testing.T) {
 	mux := http.NewServeMux()
-	registerPurchases(mux, nil) // Invalid requests must never access the store.
+	registerPurchases(mux, nil, false) // Invalid requests must never access the store.
 	cookie := &http.Cookie{Name: ownerCookie, Value: base64.RawURLEncoding.EncodeToString(make([]byte, 32))}
 	const candidate = purchasePath + "/12345678-1234-4234-8123-123456789abc/candidates/sample"
 	for _, tc := range []struct {
@@ -144,7 +144,7 @@ func TestPurchaseRequestsRejectInvalidInput(t *testing.T) {
 func TestCandidateConflictAndOrigin(t *testing.T) {
 	s := new(purchaseStub)
 	mux := http.NewServeMux()
-	registerPurchases(mux, s)
+	registerPurchases(mux, s, false)
 	const detail = purchasePath + "/12345678-1234-4234-8123-123456789abc"
 	const candidate = detail + "/candidates/sample"
 	const patch = `{"version":2,"status":"awaiting_quote","note":""}`

@@ -16,6 +16,7 @@ services:
   api:
     build: .
     environment:
+      GOULASH_SECURE_COOKIES: ${GOULASH_SECURE_COOKIES:-false}
       PGHOST: db
       PGPORT: "5432"
       PGDATABASE: goulash

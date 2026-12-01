@@ -88,7 +88,7 @@ func TestComparisonUsesOwnedSnapshots(t *testing.T) {
 	s.purchase.Quantity, s.purchase.Unit = 10, "kg"
 	s.purchase.Candidates = []catalog.Candidate{savedOffer("supplier", "kg", 123)}
 	mux := http.NewServeMux()
-	registerPurchases(mux, s)
+	registerPurchases(mux, s, false)
 	path := purchasePath + "/" + s.purchase.ID + "/comparison"
 
 	list := purchaseRequest(t, mux, "GET", purchasePath, "", nil)

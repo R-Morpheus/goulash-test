@@ -28,7 +28,7 @@ var spec []byte
 //go:embed docs.html
 var docs []byte
 
-func New(store *catalog.Store) http.Handler {
+func New(store *catalog.Store, signingKey []byte, secureCookies bool) http.Handler {
 	mux := http.NewServeMux()
 	webDir := os.Getenv("GOULASH_WEB_DIR")
 	if webDir == "" {
@@ -96,7 +96,11 @@ func New(store *catalog.Store) http.Handler {
 	})
 	root := http.NewServeMux()
 	root.Handle("/", mux)
-	registerPurchases(root, store)
+	purchases := http.NewServeMux()
+	registerPurchases(purchases, store, secureCookies)
+	accounts := accountAPI{store: store, key: signingKey, secureCookies: secureCookies,
+		throttle: credentialThrottle{peers: make(map[string]attemptWindow), hashing: make(chan struct{}, 4)}}
+	accounts.routes(root, purchases)
 	return root
 }
 

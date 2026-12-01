@@ -32,10 +32,13 @@ type purchaseStore interface {
 	DeletePurchase(context.Context, string, string) error
 }
 
-type purchaseAPI struct{ store purchaseStore }
+type purchaseAPI struct {
+	store         purchaseStore
+	secureCookies bool
+}
 
-func registerPurchases(mux *http.ServeMux, store purchaseStore) {
-	api := purchaseAPI{store}
+func registerPurchases(mux *http.ServeMux, store purchaseStore, secureCookies bool) {
+	api := purchaseAPI{store: store, secureCookies: secureCookies}
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET "+purchasePath, api.list)
 	routes.HandleFunc("POST "+purchasePath, api.create)
@@ -46,25 +49,34 @@ func registerPurchases(mux *http.ServeMux, store purchaseStore) {
 	routes.HandleFunc("PUT "+candidatePath, api.putCandidate)
 	routes.HandleFunc("PATCH "+candidatePath, api.updateCandidate)
 	routes.HandleFunc("DELETE "+candidatePath, api.deleteCandidate)
-	csrf := http.NewCrossOriginProtection()
-	csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		writeError(w, http.StatusForbidden, "cross-origin change forbidden")
-	}))
-	protected := csrf.Handler(routes)
-	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "private, no-store")
-		protected.ServeHTTP(w, r)
-	})
+	handler := privateChanges(routes)
 	mux.Handle(purchasePath, handler)
 	mux.Handle(purchasePath+"/", handler)
 }
 
 // Only the digest reaches PostgreSQL. Paths to saved purchases never contain the owner's token.
-func purchaseOwner(w http.ResponseWriter, r *http.Request, create bool) string {
-	var token []byte
-	if c, err := r.Cookie(ownerCookie); err == nil && len(c.Value) == 43 {
-		token, _ = base64.RawURLEncoding.Strict().DecodeString(c.Value)
+func readGuestToken(r *http.Request) []byte {
+	c, err := r.Cookie(ownerCookie)
+	if err != nil || len(c.Value) != 43 {
+		return nil
 	}
+	token, err := base64.RawURLEncoding.Strict().DecodeString(c.Value)
+	if err != nil || len(token) != 32 {
+		return nil
+	}
+	return token
+}
+
+func guestOwner(token []byte) string {
+	hash := sha256.Sum256(token)
+	return hex.EncodeToString(hash[:])
+}
+
+func (api purchaseAPI) purchaseOwner(w http.ResponseWriter, r *http.Request, create bool) string {
+	if b := requestBuyer(r); b.ID != "" {
+		return catalog.BuyerOwner(b.ID)
+	}
+	token := readGuestToken(r)
 	if len(token) != 32 {
 		if !create {
 			writeError(w, http.StatusNotFound, "not found")
@@ -75,15 +87,14 @@ func purchaseOwner(w http.ResponseWriter, r *http.Request, create bool) string {
 		http.SetCookie(w, &http.Cookie{
 			Name: ownerCookie, Value: base64.RawURLEncoding.EncodeToString(token),
 			Path: purchasePath, MaxAge: 180 * 24 * 60 * 60, HttpOnly: true,
-			Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode,
+			Secure: r.TLS != nil || api.secureCookies, SameSite: http.SameSiteLaxMode,
 		})
 	}
-	hash := sha256.Sum256(token)
-	return hex.EncodeToString(hash[:])
+	return guestOwner(token)
 }
 
 func (api purchaseAPI) list(w http.ResponseWriter, r *http.Request) {
-	items, err := api.store.ListPurchases(r.Context(), purchaseOwner(w, r, true))
+	items, err := api.store.ListPurchases(r.Context(), api.purchaseOwner(w, r, true))
 	if err != nil {
 		storeError(w, err)
 		return
@@ -223,7 +234,7 @@ func (api purchaseAPI) create(w http.ResponseWriter, r *http.Request) {
 	if offerID != nil {
 		input.OfferID = *offerID
 	}
-	detail, err := api.store.CreatePurchase(r.Context(), purchaseOwner(w, r, true), input)
+	detail, err := api.store.CreatePurchase(r.Context(), api.purchaseOwner(w, r, true), input)
 	if err != nil {
 		storeError(w, err)
 		return
@@ -236,7 +247,7 @@ func validCatalogID(id string) bool {
 	return strings.TrimSpace(id) != "" && validText(id, 160)
 }
 
-func existingOwner(w http.ResponseWriter, r *http.Request) string {
+func (api purchaseAPI) existingOwner(w http.ResponseWriter, r *http.Request) string {
 	if !validUUID(r.PathValue("id")) {
 		writeError(w, http.StatusNotFound, "not found")
 		return ""
@@ -245,11 +256,11 @@ func existingOwner(w http.ResponseWriter, r *http.Request) string {
 		writeError(w, http.StatusNotFound, "not found")
 		return ""
 	}
-	return purchaseOwner(w, r, false)
+	return api.purchaseOwner(w, r, false)
 }
 
 func (api purchaseAPI) loadPurchase(w http.ResponseWriter, r *http.Request) *catalog.PurchaseDetail {
-	owner := existingOwner(w, r)
+	owner := api.existingOwner(w, r)
 	if owner == "" {
 		return nil
 	}
@@ -268,7 +279,7 @@ func (api purchaseAPI) detail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (api purchaseAPI) putCandidate(w http.ResponseWriter, r *http.Request) {
-	owner := existingOwner(w, r)
+	owner := api.existingOwner(w, r)
 	if owner == "" {
 		return
 	}
@@ -289,7 +300,7 @@ func (api purchaseAPI) putCandidate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (api purchaseAPI) updateCandidate(w http.ResponseWriter, r *http.Request) {
-	owner := existingOwner(w, r)
+	owner := api.existingOwner(w, r)
 	if owner == "" {
 		return
 	}
@@ -326,7 +337,7 @@ func (api purchaseAPI) updateCandidate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (api purchaseAPI) deleteCandidate(w http.ResponseWriter, r *http.Request) {
-	owner := existingOwner(w, r)
+	owner := api.existingOwner(w, r)
 	if owner == "" {
 		return
 	}
@@ -338,7 +349,7 @@ func (api purchaseAPI) deleteCandidate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (api purchaseAPI) deletePurchase(w http.ResponseWriter, r *http.Request) {
-	owner := existingOwner(w, r)
+	owner := api.existingOwner(w, r)
 	if owner == "" {
 		return
 	}

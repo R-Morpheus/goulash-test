@@ -83,7 +83,7 @@ func TestQuoteOnRequestFrom(t *testing.T) {
 }
 
 func TestInvalidSearchReturnsBadRequest(t *testing.T) {
-	handler := New(&catalog.Store{})
+	handler := New(&catalog.Store{}, nil, false)
 	for _, query := range []string{
 		"limit=0", "limit=101", "q=a&q=b", "q=%00", "destination=Madrid",
 		"quantity=10", "unit=kg", "unit=kg&quantity=0", "quantity=1.5&unit=kg",
@@ -98,7 +98,7 @@ func TestInvalidSearchReturnsBadRequest(t *testing.T) {
 }
 
 func TestStaticRoutes(t *testing.T) {
-	handler := New(&catalog.Store{})
+	handler := New(&catalog.Store{}, nil, false)
 	for _, tc := range []struct{ path, content string }{
 		{"/health/live", `"status":"ok"`},
 		{"/openapi.yaml", "openapi: 3.0.3"},
@@ -128,7 +128,7 @@ func TestBuiltWeb(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	handler := New(&catalog.Store{})
+	handler := New(&catalog.Store{}, nil, false)
 	for _, tc := range []struct {
 		path   string
 		status int

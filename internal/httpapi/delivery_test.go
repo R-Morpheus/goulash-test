@@ -94,7 +94,7 @@ func TestOfferUnitAndSupplierFilter(t *testing.T) {
 func TestPurchaseAcceptsLitresAndPieces(t *testing.T) {
 	store := new(purchaseStub)
 	mux := http.NewServeMux()
-	registerPurchases(mux, store)
+	registerPurchases(mux, store, false)
 	for _, unit := range []string{"l", "pcs"} {
 		res := purchaseRequest(t, mux, http.MethodPost, purchasePath, fmt.Sprintf(`{"name":"Товар","quantity":100,"unit":"%s","destination":"Москва"}`, unit), nil)
 		if res.Code != http.StatusCreated || store.input.Unit != unit || store.input.Destination != "Москва" {
