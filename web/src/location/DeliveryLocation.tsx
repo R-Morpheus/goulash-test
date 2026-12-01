@@ -1,10 +1,9 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, ChevronDown, LocateFixed, MapPin, Search } from 'lucide-react';
 import { findDeliveryCities, getDeliveryCity } from './cityDirectory';
-import { cityLabel } from './types';
+import { cityLabel } from './destinations';
 import { useDeliveryLocation } from './location';
 import './location.css';
-export { useDeliveryLocation } from './location';
 
 const descriptions = {
   idle: 'Выберите город для расчёта стоимости и срока доставки.',

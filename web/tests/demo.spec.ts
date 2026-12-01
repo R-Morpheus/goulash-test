@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator } from '@playwright/test';
-import { rub, type Offer } from '../src/types';
+import { rub, type Offer } from '../src/offers/model';
 
 async function waterQuote(api: APIRequestContext, city: string) {
   const response = await api.get('/api/v1/offers', {

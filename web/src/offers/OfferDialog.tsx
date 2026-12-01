@@ -1,0 +1,36 @@
+import { Store } from 'lucide-react'
+import { rub, supplierName, unitLabel, type Entry } from './model'
+import { Modal } from '../ui/Modal'
+import { Contact, deliveryTerms, Sources, terms, total } from './offerDetails'
+import './dialogs.css'
+
+export function OfferDialog({ entry, onClose, onSave }: { entry: Entry; onClose: () => void; onSave?: () => void }) {
+  const { offer } = entry
+  return (
+    <Modal title={supplierName(entry)} subtitle={offer.name + (entry.supplier?.profile?.demo ? ' · Демо' : '')} onClose={onClose}>
+      <div className="om-body om-offer-body">
+        <div className="om-price-group">
+          <div className="om-quote">
+            <span>{offer.quote ? 'Стоимость ' + offer.quote.quantity + ' ' + unitLabel(offer.quote.unit) : 'Стоимость партии'}</span>
+            <strong>{total(offer)}</strong>
+            <p>{offer.quote ? rub(offer.quote.unitPriceKopecks) + ' за ' + unitLabel(offer.unit) + ' · без доставки' : offer.quoteReason}</p>
+          </div>
+          {onSave && <button type="button" className="details-button save-offer-button" onClick={onSave}>Добавить в закупку</button>}
+        </div>
+        <section className="om-section"><h3>Поставщик</h3>
+          <a className="details-button om-profile-button" href={'#supplier/' + encodeURIComponent(offer.supplierId)} onClick={onClose}>
+            <Store size={17} aria-hidden />Профиль и ассортимент
+          </a>
+          <Contact entry={entry} />
+        </section>
+        <section className="om-section">
+          <h3>Условия предложения</h3>
+          <dl className="om-dl">{[...deliveryTerms, ...terms].map(term => (
+            <div key={term.label}><dt>{term.label}</dt><dd>{term.value(entry)}</dd></div>
+          ))}</dl>
+        </section>
+        <section className="om-section"><h3>Источники</h3><Sources entry={entry} /></section>
+      </div>
+    </Modal>
+  )
+}

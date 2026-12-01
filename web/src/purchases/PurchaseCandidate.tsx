@@ -3,9 +3,9 @@ import { Check, ChevronDown, Copy, ExternalLink, FileText, Send } from 'lucide-r
 import { errorText, getPurchase, PurchaseError, updateCandidate, type Candidate, type ContactStatus, type PurchaseDetail } from './purchaseApi'
 import { dispatchLabel, type PurchaseDispatch } from './purchaseDispatch'
 import { requestText } from './purchaseText'
-import { formatDate, rub } from './types'
-import { SelectMenu } from './SelectMenu'
-import { OfferDialog } from './Dialogs'
+import { formatDate, rub } from '../offers/model'
+import { SelectMenu } from '../ui/SelectMenu'
+import { OfferDialog } from '../offers/OfferDialog'
 
 const statuses = {
   new: 'Новый', contacted: 'Связались', awaiting_quote: 'Ждём КП', declined: 'Отказ',

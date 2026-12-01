@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { getSupplier, searchCatalog } from '../src/api'
+import { getSupplier, searchCatalog } from '../src/offers/api'
 import { candidate, offer, supplier } from './fixtures'
 
 beforeEach(() => vi.resetModules())
@@ -25,7 +25,7 @@ it('reports HTTP failures to the catalogue instead of returning an empty list', 
 })
 
 it('combines concurrent session initialisation, then allows a fresh read after failure and success', async () => {
-  const { listPurchases } = await import('../src/purchaseApi')
+  const { listPurchases } = await import('../src/purchases/purchaseApi')
   const fetcher = vi.fn<typeof fetch>()
     .mockRejectedValueOnce(new TypeError('offline'))
     .mockResolvedValueOnce(Response.json({ items: [{ id: 'a' }] }))
@@ -40,7 +40,7 @@ it('combines concurrent session initialisation, then allows a fresh read after f
 })
 
 it('sends the revision on edit, encodes both path segments, and accepts an empty delete response', async () => {
-  const { updateCandidate, removeCandidate } = await import('../src/purchaseApi')
+  const { updateCandidate, removeCandidate } = await import('../src/purchases/purchaseApi')
   const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json(candidate)).mockResolvedValueOnce(new Response(null, { status: 204 }))
   vi.stubGlobal('fetch', fetcher)
   const patch = { version: 3, note: 'Жду прайс' }
@@ -53,7 +53,7 @@ it('sends the revision on edit, encodes both path segments, and accepts an empty
 
 it.each([[400, 'заполненные поля'], [404, 'недоступны'], [409, 'другой вкладке'], [503, 'временно недоступен']] as const)(
   'preserves status %i and gives an actionable message for a rejected purchase request', async (status, message) => {
-    const { getPurchase, PurchaseError, errorText } = await import('../src/purchaseApi')
+    const { getPurchase, PurchaseError, errorText } = await import('../src/purchases/purchaseApi')
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status })))
     const error = await getPurchase('deleted').catch((reason: unknown) => reason)
     expect(error).toBeInstanceOf(PurchaseError)

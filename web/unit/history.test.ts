@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { clearRecentSearches, recentSearches, rememberSearch } from '../src/recentSearches'
+import { clearRecentSearches, recentSearches, rememberSearch } from '../src/catalog/recentSearches'
 
 const key = 'goulash-recent-searches'
 beforeEach(() => localStorage.clear())

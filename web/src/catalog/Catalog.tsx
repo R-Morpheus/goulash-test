@@ -1,146 +1,28 @@
-import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
-import { BookmarkPlus, CalendarDays, Check, Columns3, ExternalLink, LoaderCircle, MapPin, RotateCcw, Search, SearchX, Truck } from 'lucide-react';
-import { searchCatalogPage } from './api';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Check, Columns3, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react';
+import { useCatalogResults } from './useCatalogResults';
 import { rememberSearch } from './recentSearches';
-import { CompareDialog, OfferDialog } from './Dialogs';
-import { cityOptions, cityLabel, resolveDestination, formatDate, rub, supplierName, unitLabel, units } from './types';
-import type { Entry, Unit } from './types';
-import { Reputation } from './Reputation';
-import { SelectMenu } from './SelectMenu';
-import type { PurchaseContext } from './purchaseApi';
+import { CompareDialog } from '../offers/CompareDialog';
+import { OfferDialog } from '../offers/OfferDialog';
+import { cityOptions } from '../location/destinations';
+import { units, type Entry, type SearchContext } from '../offers/model';
+import { SelectMenu } from '../ui/SelectMenu';
+import { allProducts, examples, queryString, readFilters, type Filters } from './filters';
+import { OfferCard } from './OfferCard';
 
-interface Filters {
-  q: string;
-  destination: string | null;
-  quantity: string;
-  unit: Unit | '';
-  category: string;
-}
-
-const initial: Filters = { q: 'какао', destination: null, quantity: '10', unit: 'kg', category: '' };
-const allProducts: Filters = { q: '', destination: '', quantity: '', unit: '', category: '' };
-const examples: { label: string; filters: Filters }[] = [
-  { label: 'Питьевая вода', filters: { ...initial, q: 'вода', quantity: '20', unit: 'l' } },
-  { label: 'Молоко', filters: { ...initial, q: 'молоко', unit: 'l' } },
-  { label: 'Яйца', filters: { ...initial, q: 'яйца', quantity: '30', unit: 'pcs' } },
-  { label: 'Какао-порошок', filters: initial },
-  { label: 'Белый кунжут', filters: { ...initial, q: 'кунжут белый', quantity: '2' } },
-  { label: 'Ваниль', filters: { ...initial, q: 'ваниль', quantity: '2', unit: 'pack-50g' } },
-  { label: 'Все продукты', filters: allProducts },
-];
-
-function readFilters(): Filters {
-  const params = new URLSearchParams(window.location.search);
-  if (!['q', 'destination', 'quantity', 'unit', 'offerUnit', 'category'].some(key => params.has(key))) {
-    return initial;
-  }
-  const destination = resolveDestination(params.get('destination') ?? '');
-  const quantity = params.get('quantity') ?? '';
-  const hasCriteria = ['q', 'quantity', 'unit', 'offerUnit', 'category'].some(key => params.get(key)?.trim());
-  return {
-    q: (params.get('q') ?? '').slice(0, 160),
-    destination: !params.has('destination') && hasCriteria ? null : destination,
-    quantity: /^\d+$/.test(quantity) && Number(quantity) >= 1 && Number(quantity) <= 1_000_000 ? String(Number(quantity)) : '',
-    unit: units.find(item => item.value === (params.get('offerUnit') ?? params.get('unit')))?.value ?? (quantity ? 'kg' : ''),
-    category: params.get('category') === 'bakery-ingredients' ? 'bakery-ingredients' : '',
-  };
-}
-
-function queryString(filters: Filters) {
-  // Keep q even when blank so a shared full-catalog URL differs from the opening example.
-  const params = new URLSearchParams({ q: filters.q.trim() });
-  // Missing destination follows the header. An empty destination explicitly searches everywhere.
-  if (filters.destination !== null && (filters.destination || filters.q || filters.quantity || filters.unit || filters.category)) {
-    params.set('destination', filters.destination);
-  }
-  if (filters.category) params.set('category', filters.category);
-  if (filters.unit) params.set('offerUnit', filters.unit);
-  if (filters.quantity && filters.unit) {
-    params.set('quantity', filters.quantity);
-    params.set('unit', filters.unit);
-  }
-  return params.toString();
-}
-
-function OfferCard({ entry, checked, limitReached, onToggle, onDetails, onSave }: {
-  entry: Entry; checked: boolean; limitReached: boolean; onToggle: () => void; onDetails: () => void; onSave: () => void;
-}) {
-  const { offer, supplier } = entry;
-  const name = supplierName(entry);
-  const firstTier = offer.prices.reduce<(typeof offer.prices)[number] | undefined>(
-    (first, tier) => !first || tier.minQuantity < first.minQuantity ? tier : first, undefined,
-  );
-  const unit = unitLabel(offer.unit);
-  const quote = offer.quote;
-  const reference = !quote && !offer.quoteReason && firstTier;
-  const amount = quote ? rub(quote.totalKopecks) : reference ? rub(reference.unitPriceKopecks) : 'Уточнить цену';
-  const initials = name.replace(/^Компания\s+|[«»]/g, '').trim().slice(0, 1).toLocaleUpperCase('ru');
-  return (
-    <article className={`offer-card${checked ? ' is-selected' : ''}`}>
-      <div className="card-top">
-        <div className="supplier-identity">
-          <span className="supplier-mark" data-supplier={offer.supplierId} aria-hidden="true">{initials}</span>
-          <a className="supplier-name" href={'#supplier/' + encodeURIComponent(offer.supplierId)}>{name}</a>
-        </div>
-        <label className="compare-check" title={limitReached && !checked ? 'Можно сравнить до десяти поставщиков' : undefined}>
-          <input type="checkbox" checked={checked} disabled={limitReached && !checked} onChange={onToggle}
-            aria-label={`В сравнение: ${name}, ${offer.name}`} />
-          <span>В сравнение</span>
-        </label>
-      </div>
-      <h3 className="offer-name">{offer.name}</h3>
-      <div className="price-block">
-        <span className="price-label">{quote ? `За ${quote.quantity} ${unit} · без доставки` : reference ? `Цена за ${unit}` : 'Стоимость партии'}</span>
-        <strong className={`offer-price${!quote && !reference ? ' is-unknown' : ''}`}>{amount}</strong>
-        {quote && <span className="unit-price">{rub(quote.unitPriceKopecks)} / {unit}</span>}
-        {reference && <span className="unit-price">при заказе от {reference.minQuantity} {unit}</span>}
-        {offer.quoteReason && <span className="quote-reason">{offer.quoteReason}</span>}
-      </div>
-      <div className="card-supplier-facts">
-        <span className="warehouse-line"><MapPin size={15} aria-hidden />{supplier?.profile?.warehouseCity ? 'Склад · ' + cityLabel(supplier.profile.warehouseCity) : 'Склад уточняется'}</span>
-        <Reputation supplier={supplier} />
-      </div>
-      <div className="delivery-line"><Truck size={16} aria-hidden />
-        {offer.delivery ? 'Доставка · ' + cityLabel(offer.delivery.toCity) + ' · ≈ ' + rub(offer.delivery.costKopecks) + ' · ' + offer.delivery.minDays + '–' + offer.delivery.maxDays + ' дн.'
-          : supplier?.deliveryScope === 'RU' ? 'Доставка по России' : 'Доставку нужно уточнить'}
-      </div>
-      <div className="card-footer">
-        <div className="source-meta">
-          {supplier?.profile?.demo ? <span className="demo-label">Демо</span> : <>
-            <a className="offer-source" href={offer.sourceUrl} target="_blank" rel="noreferrer">Источник <ExternalLink size={13} aria-hidden="true" /></a>
-            <span className="checked-date"><CalendarDays size={13} aria-hidden="true" /> Проверено {formatDate(offer.checkedAt)}</span>
-          </>}
-        </div>
-        <div className="card-actions">
-          <button type="button" className="details-button" onClick={onDetails}>Подробнее</button>
-          <button type="button" className="details-button save-offer-button" onClick={onSave} aria-label="Добавить в закупку">
-            <BookmarkPlus size={16} aria-hidden />В закупку
-          </button>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-type Props = { preferredCity: string; cityChange: number; onSelectionCountChange: (count: number) => void; compareRequest: number; onSave: (entry: Entry, context: PurchaseContext) => void };
-const pageSize = 40;
-type Loaded = { key: string; entries: Entry[]; nextOffset?: number; failed?: boolean; paging?: 'loading' | 'failed' };
-
+type Props = { preferredCity: string; cityChange: number; onSelectionCountChange: (count: number) => void; compareRequest: number; onSave: (entry: Entry, context: SearchContext) => void };
 export default function Catalog({ preferredCity, cityChange, onSelectionCountChange, compareRequest, onSave }: Props) {
   const [applied, setApplied] = useState(readFilters);
   const [draft, setDraft] = useState(applied);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [detailId, setDetailId] = useState('');
   const [comparing, setComparing] = useState(false);
   const lastCityChange = useRef(cityChange);
   const previousRequest = useRef(compareRequest);
-  const pendingPage = useRef<AbortController | null>(null);
   const destination = applied.destination ?? preferredCity;
   const query = queryString({ ...applied, destination });
   const urlQuery = queryString(applied);
+  const { result, loadMore, retry } = useCatalogResults(query);
 
   useEffect(() => {
     if (lastCityChange.current === cityChange) return;
@@ -163,21 +45,6 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
     return () => window.removeEventListener('popstate', restore);
   }, [urlQuery]);
 
-  useEffect(() => {
-    const request = new AbortController();
-    setLoaded(null);
-    searchCatalogPage(query, request.signal, pageSize).then(page => {
-      if (!request.signal.aborted) setLoaded({ key: query, ...page });
-    }).catch(() => {
-      if (!request.signal.aborted) setLoaded({ key: query, entries: [], failed: true });
-    });
-    return () => {
-      request.abort();
-      pendingPage.current?.abort();
-      pendingPage.current = null;
-    };
-  }, [query, attempt]);
-
   useEffect(() => { onSelectionCountChange(selected.length); }, [onSelectionCountChange, selected.length]);
   useEffect(() => {
     if (previousRequest.current !== compareRequest && selected.length >= 2) setComparing(true);
@@ -199,7 +66,7 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
       setComparing(false);
       setDetailId('');
     }
-    if (nextQuery === urlQuery && (loaded?.failed || reset)) setAttempt(n => n + 1);
+    if (nextQuery === urlQuery && (result?.failed || reset)) retry();
     setDraft(filters);
     setApplied(filters);
   }
@@ -218,7 +85,6 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
     });
   }
 
-  const result = loaded?.key === query ? loaded : null;
   const entries = result?.entries ?? [];
   const detail = entries.find(entry => entry.offer.id === detailId);
   const compared = selected.flatMap(id => entries.filter(item => item.offer.id === id));
@@ -228,28 +94,6 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
     supplierIds.add(offer.supplierId);
     return true;
   });
-
-  async function loadMore() {
-    if (!result?.nextOffset || pendingPage.current) return;
-    const offset = result.nextOffset;
-    const request = new AbortController();
-    pendingPage.current = request;
-    setLoaded({ ...result, paging: 'loading' });
-    try {
-      const page = await searchCatalogPage(query, request.signal, pageSize, offset);
-      if (request.signal.aborted) return;
-      setLoaded(current => {
-        if (current?.key !== query || current.nextOffset !== offset) return current;
-        const seen = new Set(current.entries.map(entry => entry.offer.id));
-        const fresh = page.entries.filter(entry => !seen.has(entry.offer.id));
-        return { key: query, entries: [...current.entries, ...fresh], nextOffset: page.nextOffset };
-      });
-    } catch {
-      if (!request.signal.aborted) setLoaded(current => current?.key === query ? { ...current, paging: 'failed' } : current);
-    } finally {
-      if (pendingPage.current === request) pendingPage.current = null;
-    }
-  }
 
   function toggle(entry: Entry) {
     setSelected(current => {
@@ -317,7 +161,7 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
           <div className="catalog-state"><LoaderCircle size={26} aria-hidden="true" /><p>Ищем предложения…</p></div>
         ) : result.failed ? (
           <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Не удалось загрузить каталог</h3>
-            <button type="button" className="details-button" onClick={() => setAttempt(n => n + 1)}>Повторить поиск</button></div>
+            <button type="button" className="details-button" onClick={retry}>Повторить поиск</button></div>
         ) : entries.length ? (
           <div className="offers-grid">{entries.map(entry =>
             <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} limitReached={selected.length >= 10 && !compared.some(item => item.offer.supplierId === entry.offer.supplierId)}

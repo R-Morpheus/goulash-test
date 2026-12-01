@@ -1,10 +1,9 @@
-import type { Offer, Supplier } from './types'
+import type { Offer, SearchContext, Supplier } from '../offers/model'
 
-export type PurchaseContext = { query: string; destination: string; quantity?: number; unit?: string }
 export type ContactStatus = 'new' | 'contacted' | 'awaiting_quote' | 'declined'
 export type DispatchStatus = 'queued' | 'processing' | 'completed'
 export type DispatchJob = { id: string; supplierId: string; text: string; status: DispatchStatus; queuedAt: string; startedAt?: string; completedAt?: string }
-export type PurchaseSummary = PurchaseContext & {
+export type PurchaseSummary = SearchContext & {
   id: string
   name: string
   dispatchStatus?: DispatchStatus
@@ -69,7 +68,7 @@ export const getDispatch = (id: string, signal?: AbortSignal) =>
 export const submitDispatch = (id: string, supplierId: string, text: string) =>
   request<{ job: DispatchJob }>(purchaseURL(id) + '/dispatch', 'POST', { supplierId, text })
 export const getPurchaseComparison = (id: string) => request<{ items: ComparisonItem[] }>(purchaseURL(id) + '/comparison')
-export const createPurchase = (data: PurchaseContext & { id: string; name: string; offerId: string }) =>
+export const createPurchase = (data: SearchContext & { id: string; name: string; offerId: string }) =>
   request<PurchaseDetail>(root, 'POST', { ...data, unit: data.quantity === undefined ? undefined : data.unit })
 export const addCandidate = (id: string, supplierId: string, offerId: string) =>
   request<Candidate>(candidateURL(id, supplierId), 'PUT', { offerId })

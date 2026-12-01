@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { rub, type Offer } from '../src/types';
+import { rub, type Offer } from '../src/offers/model';
 
 async function cocoaOffers(api: APIRequestContext, quantity: number) {
   const response = await api.get('/api/v1/offers', {

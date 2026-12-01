@@ -1,4 +1,4 @@
-import type { Entry, Offer, Supplier } from './types';
+import type { Entry, Offer, Supplier } from './model';
 
 async function readJSON<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(path, { signal, headers: { Accept: 'application/json' } });

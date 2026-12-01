@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useDeliveryLocation } from '../src/location'
+import { useDeliveryLocation } from '../src/location/location'
 
 beforeEach(() => {
   localStorage.clear()

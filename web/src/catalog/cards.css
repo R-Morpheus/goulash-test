@@ -1,0 +1,9 @@
+.warehouse-line { display: flex; align-items: center; gap: 8px; }
+.demo-label { display: inline-flex; align-items: center; border: 1px solid #d5dccb; background: #f0f3e8; color: #4a5b3e; border-radius: 5px; font-size: .76rem; font-weight: 600; padding: 2px 6px; }
+.card-supplier-facts, .results-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.card-supplier-facts { margin-top: 12px; color: var(--muted); font-size: .86rem; }
+.supplier-name { text-decoration: none; text-underline-offset: .15em; }
+.supplier-name:hover { text-decoration: underline; }
+@media (max-width: 740px) {
+  .card-supplier-facts .score-hint { left: auto; right: 0; }
+}

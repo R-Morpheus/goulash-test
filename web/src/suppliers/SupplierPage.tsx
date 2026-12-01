@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, MapPin, Package, Star, Truck } from 'lucide-react';
-import { getSupplier, searchCatalog } from './api';
-import { OfferDialog } from './Dialogs';
-import { SelectMenu } from './SelectMenu';
-import { Reputation } from './Reputation';
-import { cityOptions, cityLabel, resolveDestination, ratingLabel, rub, supplierReputation, unitLabel, type Entry, type Offer, type Supplier } from './types';
-import type { PurchaseContext } from './purchaseApi';
+import { getSupplier, searchCatalog } from '../offers/api';
+import { OfferDialog } from '../offers/OfferDialog';
+import { SelectMenu } from '../ui/SelectMenu';
+import { Reputation } from '../offers/Reputation';
+import { cityOptions, cityLabel, resolveDestination } from '../location/destinations';
+import { ratingLabel, rub, supplierReputation, unitLabel, type Entry, type Offer, type SearchContext, type Supplier } from '../offers/model';
 import './supplier.css';
 
-type Props = { id: string; preferredCity: string; routeCity: string | null; cityChange: number; onSave: (entry: Entry, context: PurchaseContext) => void };
+type Props = { id: string; preferredCity: string; routeCity: string | null; cityChange: number; onSave: (entry: Entry, context: SearchContext) => void };
 
 function ShippingEstimate({ id, offers, initialCity, cityChange }: { id: string; offers: Offer[]; initialCity: string; cityChange: number }) {
   const params = new URLSearchParams(window.location.search);

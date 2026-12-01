@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { deliveryCityLabel, findDeliveryCities, getDeliveryCity } from '../src/cityDirectory'
-import { cityLabel, cityOptions, resolveDestination } from '../src/types'
+import { deliveryCityLabel, findDeliveryCities, getDeliveryCity } from '../src/location/cityDirectory'
+import { cityLabel, cityOptions, resolveDestination } from '../src/location/destinations'
 
 describe('delivery city directory', () => {
   it.each([

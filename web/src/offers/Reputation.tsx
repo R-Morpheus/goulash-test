@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { Info, Star } from 'lucide-react';
-import { ratingLabel, supplierReputation, type Supplier } from './types';
+import { ratingLabel, supplierReputation, type Supplier } from './model';
+import './reputation.css';
 
 export function Reputation({ supplier }: { supplier: Supplier | null }) {
   const id = useId();

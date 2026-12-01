@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { SelectMenu } from '../src/SelectMenu'
-import { OfferDialog } from '../src/Dialogs'
+import { SelectMenu } from '../src/ui/SelectMenu'
+import { OfferDialog } from '../src/offers/OfferDialog'
 import { offer, supplier } from './fixtures'
 
 const options = [{ value: 'l', label: 'Литры' }, { value: 'kg', label: 'Килограммы' }, { value: 'pcs', label: 'Штуки' }]
@@ -45,7 +45,7 @@ it('lets the buyer select and copy an email manually when clipboard access fails
 })
 
 it('keeps the existing city while an input method is composing and when a search has no matches', async () => {
-  const { DeliveryLocation } = await import('../src/DeliveryLocation')
+  const { DeliveryLocation } = await import('../src/location/DeliveryLocation')
   const choose = vi.fn()
   render(<DeliveryLocation location={{ city: 'kazan', choose, retry: vi.fn(), status: 'idle', selection: { city: 'kazan', source: 'manual', revision: 1 } }} />)
   const trigger = screen.getByRole('button', { name: 'Место доставки: Казань' })

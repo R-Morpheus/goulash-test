@@ -1,5 +1,5 @@
-import type { Candidate } from '../src/purchaseApi'
-import type { Offer, Supplier } from '../src/types'
+import type { Candidate } from '../src/purchases/purchaseApi'
+import type { Offer, Supplier } from '../src/offers/model'
 
 export const offer: Offer = {
   id: 'water', supplierId: 'spring', name: 'Питьевая вода', category: 'drinks', unit: 'l',

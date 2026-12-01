@@ -1,5 +1,6 @@
-import type { Candidate, PurchaseContext } from './purchaseApi'
-import { cityLabel, rub, unitLabel } from './types'
+import type { Candidate } from './purchaseApi'
+import { cityLabel } from '../location/destinations'
+import { rub, unitLabel, type SearchContext } from '../offers/model'
 
 const quantityFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 3 })
 
@@ -7,15 +8,15 @@ function destinationName(destination: string) {
   return destination ? cityLabel(destination) : ''
 }
 
-function amount(context: PurchaseContext) {
+function amount(context: SearchContext) {
   return context.quantity && context.unit ? quantityFormat.format(context.quantity) + ' ' + unitLabel(context.unit) : ''
 }
 
-export function contextSummary(context: PurchaseContext) {
+export function contextSummary(context: SearchContext) {
   return [context.query, amount(context), destinationName(context.destination)].filter(Boolean).join(' · ')
 }
 
-export function requestText(context: PurchaseContext, { offer, supplier }: Candidate) {
+export function requestText(context: SearchContext, { offer, supplier }: Candidate) {
   const city = destinationName(context.destination)
   const quantity = amount(context)
   const lines = [
@@ -40,4 +41,10 @@ export function requestText(context: PurchaseContext, { offer, supplier }: Candi
   }
   if (offer.category === 'bakery-ingredients') lines.push('Какие документы о качестве вы можете предоставить на эту партию?')
   return lines.join('\n\n')
+}
+
+const forms = new Intl.PluralRules('ru')
+export function candidateCount(count: number) {
+  const names: Record<string, string> = { one: 'поставщик', few: 'поставщика', many: 'поставщиков' }
+  return count + ' ' + (names[forms.select(count)] ?? 'поставщиков')
 }

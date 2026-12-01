@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { contextSummary, requestText } from '../src/purchaseText'
-import { formatDate, ratingLabel, rub, supplierName, supplierReputation, unitLabel } from '../src/types'
+import { contextSummary, requestText } from '../src/purchases/purchaseText'
+import { formatDate, ratingLabel, rub, supplierName, supplierReputation, unitLabel } from '../src/offers/model'
 import { candidate, offer, supplier } from './fixtures'
 
 const context = { query: 'вода', destination: 'kazan', quantity: 20, unit: 'l' }

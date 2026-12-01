@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import Catalog from '../src/Catalog'
-import { SavePurchaseDialog } from '../src/Purchases'
-import { SupplierPage } from '../src/SupplierPage'
+import Catalog from '../src/catalog/Catalog'
+import { SavePurchaseDialog } from '../src/purchases/SavePurchaseDialog'
+import { SupplierPage } from '../src/suppliers/SupplierPage'
 import { offer, supplier } from './fixtures'
 
 it('keeps the most recent catalogue results when an old request resolves last', async () => {

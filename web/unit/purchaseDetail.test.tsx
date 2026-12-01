@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
-import { Purchases } from '../src/Purchases'
+import { Purchases } from '../src/purchases/Purchases'
 import { candidate, offer, supplier } from './fixtures'
-import type { PurchaseDetail } from '../src/purchaseApi'
+import type { PurchaseDetail } from '../src/purchases/purchaseApi'
 
 const purchase: PurchaseDetail = {
   id: 'order', name: 'На склад', query: 'вода', destination: 'kazan', quantity: 20, unit: 'l', candidateCount: 1,

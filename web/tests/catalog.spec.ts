@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import type { Offer, Supplier } from '../src/types';
+import type { Offer, Supplier } from '../src/offers/model';
 
 function card(page: Page, supplier: RegExp) {
   return page.getByRole('article').filter({ has: page.getByRole('checkbox', { name: supplier }) });

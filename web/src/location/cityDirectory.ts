@@ -1,4 +1,4 @@
-import directory from '../../internal/geo/cities.json' with { type: 'json' };
+import directory from '../../../internal/geo/cities.json' with { type: 'json' };
 
 export type DeliveryCity = { id: string; name: string; region: string; lat: number; lon: number };
 
