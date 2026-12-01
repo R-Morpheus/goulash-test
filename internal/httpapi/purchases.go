@@ -40,6 +40,7 @@ func registerPurchases(mux *http.ServeMux, store purchaseStore) {
 	routes.HandleFunc("GET "+purchasePath, api.list)
 	routes.HandleFunc("POST "+purchasePath, api.create)
 	routes.HandleFunc("GET "+purchasePath+"/{id}", api.detail)
+	routes.HandleFunc("GET "+purchasePath+"/{id}/comparison", api.comparison)
 	routes.HandleFunc("DELETE "+purchasePath+"/{id}", api.deletePurchase)
 	const candidatePath = purchasePath + "/{id}/candidates/{supplierId}"
 	routes.HandleFunc("PUT "+candidatePath, api.putCandidate)
@@ -248,17 +249,23 @@ func existingOwner(w http.ResponseWriter, r *http.Request) string {
 	return purchaseOwner(w, r, false)
 }
 
-func (api purchaseAPI) detail(w http.ResponseWriter, r *http.Request) {
+func (api purchaseAPI) loadPurchase(w http.ResponseWriter, r *http.Request) *catalog.PurchaseDetail {
 	owner := existingOwner(w, r)
 	if owner == "" {
-		return
+		return nil
 	}
 	p, err := api.store.GetPurchase(r.Context(), owner, r.PathValue("id"))
 	if err != nil {
 		storeError(w, err)
-		return
+		return nil
 	}
-	writePurchase(w, http.StatusOK, p)
+	return &p
+}
+
+func (api purchaseAPI) detail(w http.ResponseWriter, r *http.Request) {
+	if p := api.loadPurchase(w, r); p != nil {
+		writePurchase(w, http.StatusOK, *p)
+	}
 }
 
 func (api purchaseAPI) putCandidate(w http.ResponseWriter, r *http.Request) {

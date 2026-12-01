@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Goulash · API каталога поставщиков
-  version: 0.3.0
+  version: 0.4.0
   description: |
     Поиск предложений из открытых прайсов и контактных данных поставщика.
     Начните с GET /api/v1/offers и запроса «какао». Используйте id и supplierId
@@ -177,6 +177,32 @@ paths:
       responses:
         '204': {description: Закупка удалена.}
         '403': {$ref: '#/components/responses/ForbiddenOrigin'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/v1/purchases/{id}/comparison:
+    get:
+      operationId: comparePurchaseOffers
+      tags: [Закупки]
+      summary: Сравнить стоимость партии и условия сохранённых предложений
+      description: |
+        Сравнение использует снимки поставщиков и прайсов в этой закупке, её объём и единицу.
+        deltaKopecks показывает разницу с минимальной рассчитанной суммой за товар без доставки.
+        Для расчёта разницы нужны как минимум две известные суммы. Все предложения с минимальной суммой получают 0.
+        При неизвестной сумме или отсутствии второй цены deltaKopecks равен null.
+        Условия и характеристики товара можно сопоставить по полям offer и supplier.
+      security: [{visitorCookie: []}]
+      parameters:
+        - $ref: '#/components/parameters/PurchaseID'
+      responses:
+        '200':
+          description: Все предложения закупки в порядке идентификаторов поставщиков. Для пустой закупки возвращается пустой массив.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ComparisonItem'}}
         '404': {$ref: '#/components/responses/NotFound'}
         '500': {$ref: '#/components/responses/InternalError'}
   /api/v1/purchases/{id}/candidates/{supplierId}:
@@ -372,6 +398,13 @@ components:
           required: [candidates]
           properties:
             candidates: {type: array, items: {$ref: '#/components/schemas/Candidate'}}
+    ComparisonItem:
+      type: object
+      required: [supplier, offer, deltaKopecks]
+      properties:
+        supplier: {$ref: '#/components/schemas/Supplier'}
+        offer: {$ref: '#/components/schemas/SearchItem'}
+        deltaKopecks: {type: integer, format: int64, minimum: 0, nullable: true}
     ContactStatus:
       type: string
       enum: [new, contacted, awaiting_quote, declined]
