@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ChartNoAxesColumn, CirclePlay, CookingPot, FolderOpen, LayoutGrid } from 'lucide-react';
+import { CirclePlay } from 'lucide-react';
 import Catalog from '../catalog/Catalog';
 import { CatalogTour } from '../catalog/CatalogTour';
 import { catalogTourSteps } from '../catalog/catalogTourSteps';
-import { DeliveryLocation } from '../location/DeliveryLocation';
+import { WorkspaceHeader } from './WorkspaceHeader';
+import { FavoritesPage } from '../favorites/FavoritesPage';
 import { useDeliveryLocation } from '../location/location';
 import { Footer } from './Footer';
-import { ThemeToggle } from './ThemeToggle';
 import { SupplierPage } from '../suppliers/SupplierPage';
 import { Purchases } from '../purchases/Purchases';
 import { SavePurchaseDialog } from '../purchases/SavePurchaseDialog';
@@ -25,7 +25,8 @@ export function App() {
   const [saving, setSaving] = useState<{ entry: Entry; context: SearchContext } | null>(null);
   const inPurchases = isPurchaseRoute(hash);
   const supplierId = hash.startsWith('#supplier/') ? hash.slice('#supplier/'.length) : '';
-  const inCatalog = !inPurchases && !supplierId;
+  const inFavorites = hash === '#favorites';
+  const inCatalog = !inPurchases && !inFavorites && !supplierId;
   const [tourOpener, setTourOpener] = useState<HTMLButtonElement | null>(null);
   const location = useDeliveryLocation();
   const { city, source, revision } = location.selection;
@@ -44,7 +45,7 @@ export function App() {
       setRouteCity(new URLSearchParams(window.location.search).get('destination'));
       setSaving(null);
       setTourOpener(null);
-      if (isPurchaseRoute(window.location.hash) || window.location.hash.startsWith('#supplier/')) window.scrollTo(0, 0);
+      if (window.location.hash === '#favorites' || isPurchaseRoute(window.location.hash) || window.location.hash.startsWith('#supplier/')) window.scrollTo(0, 0);
       else setOpenedCatalog(true);
     }
     if (window.location.hash === '#account') navigate();
@@ -77,29 +78,8 @@ export function App() {
         event.preventDefault();
         document.getElementById('workspace')?.focus();
       }}>Перейти к содержимому</a>
-      <header id="catalog" className="site-header">
-        <div className="page-width header-inner">
-          <a className="brand" href="/" aria-label="Goulash, главная">
-            <span className="brand-symbol"><CookingPot size={23} strokeWidth={2.2} aria-hidden /></span>
-            <span>goulash<span className="brand-period">.</span></span>
-          </a>
-          <nav className="top-nav" aria-label="Рабочее пространство">
-            <a className={(inCatalog || supplierId) ? 'nav-active' : undefined} href="#catalog" aria-current={inCatalog ? 'page' : undefined}><LayoutGrid size={16} aria-hidden />Каталог</a>
-            <a className={inPurchases ? "nav-active" : undefined} href="#purchases" aria-current={inPurchases ? "page" : undefined}>
-              <FolderOpen size={16} aria-hidden />Мои закупки
-            </a>
-            {inCatalog && <button type="button" disabled={selected < 2}
-              title={selected < 2 ? 'Отметьте хотя бы два предложения' : 'Открыть сравнение выбранных предложений'}
-              onClick={() => setCompareRequest(n => n + 1)}>
-              <ChartNoAxesColumn size={17} aria-hidden />Сравнение{selected > 0 && <span className="nav-count">{selected}</span>}
-            </button>}
-          </nav>
-          <div className="header-preferences">
-            <ThemeToggle />
-            <DeliveryLocation location={location} />
-          </div>
-        </div>
-      </header>
+      <WorkspaceHeader page={inFavorites ? 'favorites' : inPurchases ? 'purchases' : supplierId ? 'supplier' : 'catalog'}
+        location={location} selectedCount={selected} touring={!!tourOpener} onCompare={() => setCompareRequest(n => n + 1)} />
       <main id="workspace" className="page-width workspace" tabIndex={-1}>
         {openedCatalog && <div hidden={!inCatalog}>
           <section className="hero" aria-labelledby="page-title">
@@ -114,6 +94,7 @@ export function App() {
             compareRequest={compareRequest} onSave={(entry, context) => setSaving({ entry, context })} />
         </div>}
         {supplierId && <SupplierPage key={supplierId} id={supplierId} routeCity={routeCity} preferredCity={city} cityChange={manualRevision} onSave={(entry, context) => setSaving({ entry, context })} />}
+        {inFavorites && <FavoritesPage preferredCity={city} onSave={(entry, context) => setSaving({ entry, context })} />}
         {inPurchases && <Purchases id={purchaseId} onOpen={openPurchase} />}
         {saving && <SavePurchaseDialog entry={saving.entry} context={saving.context} onClose={() => setSaving(null)} onOpen={openPurchase} />}
       </main>

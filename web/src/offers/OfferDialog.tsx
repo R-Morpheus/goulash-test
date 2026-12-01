@@ -1,7 +1,9 @@
-import { Store } from 'lucide-react'
+import { ShoppingCart, Store } from 'lucide-react'
 import { rub, supplierName, unitLabel, type Entry } from './model'
 import { Modal } from '../ui/Modal'
 import { Contact, deliveryTerms, Sources, terms, total } from './offerDetails'
+import { FavoriteButton } from '../favorites/FavoriteButton'
+import { favoriteOffer, favoriteSupplier } from '../favorites/favorites'
 import './dialogs.css'
 
 export function OfferDialog({ entry, onClose, onSave }: { entry: Entry; onClose: () => void; onSave?: () => void }) {
@@ -15,12 +17,15 @@ export function OfferDialog({ entry, onClose, onSave }: { entry: Entry; onClose:
             <strong>{total(offer)}</strong>
             <p>{offer.quote ? rub(offer.quote.unitPriceKopecks) + ' за ' + unitLabel(offer.unit) + ' · без доставки' : offer.quoteReason}</p>
           </div>
-          {onSave && <button type="button" className="details-button save-offer-button" onClick={onSave}>Добавить в закупку</button>}
+          <div className="favorite-actions">
+            {onSave && <button type="button" className="details-button save-offer-button" onClick={onSave}><ShoppingCart size={16} aria-hidden />Добавить в закупку</button>}
+            <FavoriteButton item={favoriteOffer(entry)} compact />
+          </div>
         </div>
         <section className="om-section"><h3>Поставщик</h3>
-          <a className="details-button om-profile-button" href={'#supplier/' + encodeURIComponent(offer.supplierId)} onClick={onClose}>
+          <div className="favorite-actions"><a className="details-button om-profile-button" href={'#supplier/' + encodeURIComponent(offer.supplierId)} onClick={onClose}>
             <Store size={17} aria-hidden />Профиль и ассортимент
-          </a>
+          </a>{entry.supplier && <FavoriteButton item={favoriteSupplier(entry.supplier)} compact />}</div>
           <Contact entry={entry} />
         </section>
         <section className="om-section">

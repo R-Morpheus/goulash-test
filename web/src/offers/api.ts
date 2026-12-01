@@ -1,9 +1,18 @@
 import type { Entry, Offer, Supplier } from './model';
 
+export class CatalogRequestError extends Error {
+  constructor(public readonly status: number) { super('HTTP ' + status); }
+}
+
 async function readJSON<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(path, { signal, headers: { Accept: 'application/json' } });
-  if (!response.ok) throw new Error('HTTP ' + response.status);
+  if (!response.ok) throw new CatalogRequestError(response.status);
   return response.json();
+}
+
+export async function getOffer(id: string, signal: AbortSignal): Promise<Offer> {
+  const offer = await readJSON<Omit<Offer, 'quote'>>('/api/v1/offers/' + encodeURIComponent(id), signal);
+  return { ...offer, quote: null };
 }
 
 export function getSupplier(id: string, signal: AbortSignal) {

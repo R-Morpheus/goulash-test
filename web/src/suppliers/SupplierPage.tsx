@@ -6,6 +6,8 @@ import { SelectMenu } from '../ui/SelectMenu';
 import { Reputation } from '../offers/Reputation';
 import { cityOptions, cityLabel, resolveDestination } from '../location/destinations';
 import { ratingLabel, rub, supplierReputation, unitLabel, type Entry, type Offer, type SearchContext, type Supplier } from '../offers/model';
+import { FavoriteButton } from '../favorites/FavoriteButton';
+import { favoriteSupplier } from '../favorites/favorites';
 import './supplier.css';
 
 type Props = { id: string; preferredCity: string; routeCity: string | null; cityChange: number; onSave: (entry: Entry, context: SearchContext) => void };
@@ -112,6 +114,7 @@ export function SupplierPage({ id, preferredCity, routeCity, cityChange, onSave 
       <div className="seller-monogram" aria-hidden>{supplier.name.split(' ').filter(word => word.length > 1).slice(0, 2).map(word => word[0].toLocaleUpperCase('ru')).join('')}</div>
       <div><div className="seller-kicker">Поставщик {profile?.demo && <span className="demo-label">Демо</span>}</div>
         <h1>{supplier.name}</h1><Reputation supplier={supplier} /></div>
+      <FavoriteButton item={favoriteSupplier(supplier)} />
     </header>
     <div className="seller-meta"><div><MapPin size={18} aria-hidden /><span>Склад<strong>{profile?.warehouseCity ? cityLabel(profile.warehouseCity) : 'Расположение уточняется'}</strong>{profile?.warehouseAddress}</span></div>
       <div><Truck size={18} aria-hidden /><span>Подготовка к отгрузке<strong>{profile ? profile.dispatchDays + ' дн.' : 'Срок уточняется'}</strong>{supplier.deliveryScope === 'RU' ? 'Доставка по России' : 'Маршруты уточняются'}</span></div>

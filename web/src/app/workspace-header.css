@@ -1,0 +1,105 @@
+.workspace-header.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+
+.workspace-header[data-docked] {
+  height: var(--header-height);
+  flex-shrink: 0;
+  border-color: transparent;
+  background: transparent;
+  pointer-events: none;
+}
+
+.workspace-header[data-docked] .header-inner {
+  position: fixed;
+  inset: auto auto max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  display: flex;
+  flex-flow: column nowrap;
+  width: 52px;
+  min-height: 0;
+  margin: 0;
+  padding: 5px;
+  gap: 5px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: 0 4px 18px var(--shadow);
+  pointer-events: auto;
+}
+
+.workspace-header[data-docked] :is(.top-nav, .header-preferences) {
+  display: flex;
+  flex-flow: column nowrap;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  gap: 3px;
+  order: 0;
+}
+
+.workspace-header[data-docked] .header-preferences {
+  order: 1;
+  padding-block-start: 5px;
+  border-top: 1px solid var(--line);
+}
+
+.workspace-header[data-docked] .brand { order: 2; }
+.workspace-header[data-docked] :is(.brand-wordmark, .nav-label, .location-trigger span, .location-trigger svg:last-child) { display: none; }
+.workspace-header[data-docked] .delivery-location { position: static; margin: 0; }
+.workspace-header[data-docked] .location-panel {
+  position: fixed;
+  inset: auto auto max(12px, env(safe-area-inset-bottom)) max(68px, calc(env(safe-area-inset-left) + 60px));
+  width: min(310px, calc(100vw - 80px));
+  max-height: calc(100dvh - 26px);
+}
+
+.workspace-header[data-docked] :is(.top-nav > *, .theme-toggle, .location-trigger, .brand) {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+}
+.workspace-header[data-docked] .top-nav svg, .workspace-header[data-docked] .location-trigger svg:first-child { display: block; width: 18px; height: 18px; }
+.workspace-header[data-docked] .nav-count { position: absolute; top: -1px; right: -2px; padding: 0 3px; font-size: .62rem; }
+.workspace-header[data-docked] .top-nav a:hover { background: var(--surface-hover); }
+
+.workspace-header[data-docked] ~ .workspace, .workspace-header[data-docked] ~ .site-footer .footer-inner {
+  --rail-gutter: max(68px, calc(env(safe-area-inset-left) + 60px));
+  width: min(1196px, calc(100% - var(--rail-gutter) - 16px));
+  margin-inline: max(var(--rail-gutter), calc((100% - 1196px) / 2)) auto;
+}
+
+@media (max-width: 940px) {
+  .workspace-header:not([data-docked]) .header-inner:has(.delivery-location) { grid-template-columns: max-content minmax(0, 1fr); }
+}
+
+@media (max-width: 620px) {
+  .workspace-header:not([data-docked]) .top-nav {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 2px;
+  }
+  .workspace-header:not([data-docked]) .top-nav > * { position: relative; flex-direction: column; gap: 2px; min-height: 42px; padding: 3px 1px; font-size: .72rem; }
+  .workspace-header:not([data-docked]) .top-nav svg { display: block; width: 15px; height: 15px; }
+  .workspace-header:not([data-docked]) .nav-count { position: absolute; top: 0; left: 58%; }
+  .workspace-header[data-docked] .header-inner { left: max(4px, env(safe-area-inset-left)); width: 44px; padding: 2px; border-radius: 14px; }
+  .workspace-header[data-docked] :is(.top-nav > *, .theme-toggle, .location-trigger, .brand) { width: 38px; height: 38px; min-height: 38px; }
+  .workspace-header[data-docked] ~ .workspace, .workspace-header[data-docked] ~ .site-footer .footer-inner {
+    --rail-gutter: max(54px, calc(env(safe-area-inset-left) + 50px));
+    width: calc(100% - var(--rail-gutter) - 10px);
+  }
+  .workspace-header[data-docked] .location-panel { left: var(--rail-gutter, 54px); width: min(310px, calc(100vw - 64px)); }
+}
+@media (max-height: 420px) {
+  .workspace-header[data-docked] .header-inner { bottom: 4px; max-height: calc(100dvh - 8px); overflow-y: auto; overscroll-behavior: contain; }
+  .workspace-header[data-docked] :is(.top-nav > *, .theme-toggle, .location-trigger, .brand) { min-height: 30px; height: 30px; }
+  .workspace-header[data-docked] .brand-symbol { width: 29px; height: 29px; }
+}

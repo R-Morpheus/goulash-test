@@ -1,7 +1,9 @@
-import { BookmarkPlus, CalendarDays, ExternalLink, MapPin, Truck } from 'lucide-react';
+import { ShoppingCart, CalendarDays, ExternalLink, MapPin, Truck } from 'lucide-react';
 import { cityLabel } from '../location/destinations';
 import { formatDate, rub, supplierName, unitLabel, type Entry } from '../offers/model';
 import { Reputation } from '../offers/Reputation';
+import { FavoriteButton } from '../favorites/FavoriteButton';
+import { favoriteOffer } from '../favorites/favorites';
 import './cards.css';
 
 export function OfferCard({ entry, checked, limitReached, onToggle, onDetails, onSave }: {
@@ -54,9 +56,10 @@ export function OfferCard({ entry, checked, limitReached, onToggle, onDetails, o
           </>}
         </div>
         <div className="card-actions">
+          <FavoriteButton item={favoriteOffer(entry)} compact />
           <button type="button" className="details-button" onClick={onDetails}>Подробнее</button>
           <button type="button" className="details-button save-offer-button" onClick={onSave} aria-label="Добавить в закупку">
-            <BookmarkPlus size={16} aria-hidden />В закупку
+            <ShoppingCart size={16} aria-hidden />В закупку
           </button>
         </div>
       </div>
