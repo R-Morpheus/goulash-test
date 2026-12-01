@@ -110,6 +110,13 @@ func TestPurchaseSnapshotAndRetry(t *testing.T) {
 	if err := s.DeleteCandidate(ctx, "one", purchaseID, "supplier"); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatalf("absent candidate delete: %v", err)
 	}
+	readded, err := s.PutCandidate(ctx, "one", purchaseID, "supplier", "vanilla")
+	if err != nil || readded.Version <= cleared.Version || readded.Status != "new" || readded.Note != "" {
+		t.Fatalf("re-added candidate: %+v, %v", readded, err)
+	}
+	if _, err := s.UpdateCandidate(ctx, "one", purchaseID, "supplier", CandidatePatch{Version: first.Version, Note: &note}); !errors.Is(err, ErrCandidateConflict) {
+		t.Fatalf("an old tab modified the replacement candidate: %v", err)
+	}
 }
 
 func TestPurchaseOwnerIsolation(t *testing.T) {
@@ -188,5 +195,52 @@ func TestConcurrentPurchaseWrites(t *testing.T) {
 	detail, err := s.GetPurchase(ctx, "owner", purchaseID)
 	if err != nil || detail.Candidates[0].Version <= version || detail.Candidates[0].Note == "" {
 		t.Fatalf("lost concurrent edit: %+v, %v", detail, err)
+	}
+}
+
+func TestUpgradePurchasesFromV3(t *testing.T) {
+	ctx, s := testStore(t)
+	for _, schema := range []string{initialSchema, offerTermsSchema, purchaseSchema} {
+		if _, err := s.Pool.Exec(ctx, schema); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Pool.Exec(ctx, `CREATE TABLE catalog_migrations (version integer PRIMARY KEY);
+		INSERT INTO catalog_migrations VALUES (1), (2), (3)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Pool.Exec(ctx, `INSERT INTO purchases (owner_key,id,name,query,destination,quantity,unit)
+		SELECT owner_key,$1,'Выпечка','ваниль','Москва',5,'кг' FROM (VALUES ('one'),('two')) AS owners(owner_key)`, purchaseID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Pool.Exec(ctx, `INSERT INTO purchase_candidates
+		(owner_key,purchase_id,supplier_id,supplier_snapshot,offer_snapshot,status,note,version)
+		SELECT owner_key,$1,supplier,jsonb_build_object('id',supplier),jsonb_build_object('id',supplier || '-offer'),
+			'awaiting_quote','Ждём ответ',version
+		FROM (VALUES ('one','first',3), ('one','second',10), ('two','first',20)) AS saved(owner_key,supplier,version)`, purchaseID); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := s.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	note := "Срок подтверждён"
+	for _, tc := range []struct {
+		owner         string
+		before, after int64
+	}{
+		{"one", 3, 11},
+		{"two", 20, 21},
+	} {
+		detail, err := s.GetPurchase(ctx, tc.owner, purchaseID)
+		if err != nil || len(detail.Candidates) == 0 || detail.Candidates[0].Note != "Ждём ответ" ||
+			detail.Candidates[0].Version != tc.before || detail.Candidates[0].Offer.ID != "first-offer" {
+			t.Fatalf("migrated purchase for %s: %+v, %v", tc.owner, detail, err)
+		}
+		saved, err := s.UpdateCandidate(ctx, tc.owner, purchaseID, "first", CandidatePatch{Version: tc.before, Note: &note})
+		if err != nil || saved.Status != "awaiting_quote" || saved.Note != note || saved.Version != tc.after {
+			t.Fatalf("post-migration edit for %s: %+v, %v", tc.owner, saved, err)
+		}
 	}
 }

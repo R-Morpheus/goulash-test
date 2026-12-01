@@ -96,6 +96,13 @@ func (s Store) CreatePurchase(ctx context.Context, owner string, input PurchaseI
 	return detail, err
 }
 
+// Allocate edit versions within this purchase. A removed and re-added supplier must
+// reject edits made against its former candidate, including edits from another tab.
+const nextRevision = `WITH revision AS (
+	UPDATE purchases SET candidate_revision = candidate_revision + 1
+	WHERE owner_key = $1 AND id = $2 RETURNING candidate_revision
+) `
+
 // Read the supplier and its offer from the same catalog snapshot, including terms and price tiers.
 func saveOffer(ctx context.Context, tx pgx.Tx, owner string, p Purchase, supplierID, offerID string) (Candidate, error) {
 	var offer Offer
@@ -107,12 +114,12 @@ func saveOffer(ctx context.Context, tx pgx.Tx, owner string, p Purchase, supplie
 	if err != nil {
 		return Candidate{}, err
 	}
-	return readCandidate(tx.QueryRow(ctx, `INSERT INTO purchase_candidates
-		(owner_key, purchase_id, supplier_id, supplier_snapshot, offer_snapshot)
-		VALUES ($1,$2,$3,$4,$5)
+	return readCandidate(tx.QueryRow(ctx, nextRevision+`INSERT INTO purchase_candidates
+		(owner_key, purchase_id, supplier_id, supplier_snapshot, offer_snapshot, version)
+		SELECT $1,$2,$3,$4,$5, candidate_revision FROM revision
 		ON CONFLICT (owner_key,purchase_id,supplier_id) DO UPDATE SET
 			supplier_snapshot = excluded.supplier_snapshot, offer_snapshot = excluded.offer_snapshot,
-			version = purchase_candidates.version + 1
+			version = excluded.version
 		RETURNING `+candidateColumns, owner, p.ID, supplier.ID, supplier, offer), p)
 }
 
@@ -171,8 +178,8 @@ func (s Store) UpdateCandidate(ctx context.Context, owner, id, supplierID string
 			candidate = existing
 			return false, nil
 		}
-		candidate, err = readCandidate(tx.QueryRow(ctx, `UPDATE purchase_candidates
-			SET status = coalesce($4, status), note = coalesce($5, note), version = version + 1
+		candidate, err = readCandidate(tx.QueryRow(ctx, nextRevision+`UPDATE purchase_candidates
+			SET status = coalesce($4, status), note = coalesce($5, note), version = (SELECT candidate_revision FROM revision)
 			WHERE owner_key = $1 AND purchase_id = $2 AND supplier_id = $3
 			RETURNING `+candidateColumns, owner, id, supplierID, patch.Status, patch.Note), p)
 		return true, err
