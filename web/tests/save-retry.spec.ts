@@ -30,7 +30,9 @@ test('повтор после потери подтверждения откры
     const retried = await retryResponse;
     expect(retried.status()).toBe(201);
     createdIds.add((await retried.json()).id);
-    await dialog.getByRole('button', { name: 'Открыть закупку' }).click();
+    const openPurchase = dialog.getByRole('button', { name: 'Открыть закупку' });
+    await expect(openPurchase).toBeFocused();
+    await openPurchase.click();
     await expect(page).toHaveURL(url => url.hash === '#purchases/' + committedId);
     await expect(page.getByRole('article', { name: 'Волна и зерно' })).toBeVisible();
     await page.getByRole('link', { name: 'Мои закупки', exact: true }).click();

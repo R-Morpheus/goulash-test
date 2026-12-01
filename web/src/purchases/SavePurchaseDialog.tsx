@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
 import { Modal } from '../ui/Modal'
 import { supplierName, type Entry, type SearchContext } from '../offers/model'
@@ -27,9 +27,7 @@ export function SavePurchaseDialog({ entry, context, onClose, onOpen }: {
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState<{ id: string; name: string } | null>(null)
   const requestId = useRef<{ name: string; id: string } | null>(null)
-  const openButton = useRef<HTMLButtonElement>(null)
   const selected = purchases?.find(item => item.id === target)
-  useEffect(() => { if (saved) openButton.current?.focus() }, [saved])
 
   function chooseTarget(id: string) {
     setTarget(id)
@@ -62,7 +60,7 @@ export function SavePurchaseDialog({ entry, context, onClose, onOpen }: {
         <div className="pu-saved" role="status"><Check size={19} aria-hidden />Предложение сохранено</div>
         <p>Закупка «{saved.name}»</p>
         <div className="pu-actions">
-          <button ref={openButton} className="pu-btn pu-primary" onClick={() => onOpen(saved.id)}>Открыть закупку<ArrowRight size={16} aria-hidden /></button>
+          <button autoFocus className="pu-btn pu-primary" onClick={() => onOpen(saved.id)}>Открыть закупку<ArrowRight size={16} aria-hidden /></button>
           <button className="pu-btn" onClick={onClose}>Продолжить поиск</button>
         </div>
       </> : !purchases ? <Loading error={loadError} retry={retry} /> : <form onSubmit={save} className="pu-form">
