@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="613" viewBox="0 0 1000 613" role="img" aria-labelledby="title desc">
+  <title id="title">Архитектура Goulash</title>
+  <desc id="desc">Nginx принимает HTTPS-запросы браузера и проксирует их в Go API, который раздаёт React и обращается к PostgreSQL. Воркер публикует идентификаторы заданий из таблицы outbox в RabbitMQ, обрабатывает сообщения и сохраняет результаты в PostgreSQL. Отдельная команда Go импортирует прайсы из открытых источников. GitHub Actions собирает релиз, а таймер на VPS загружает его и обновляет сервисы через Docker Compose.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="5.7" refY="3.5" orient="auto-start-reverse" markerUnits="strokeWidth">
+      <path d="M1 1 L5.7 3.5 L1 6" fill="none" stroke="#48735f" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;fill:#1b3028}
+      .heading{font-size:30px;font-weight:700;letter-spacing:-.7px}.sub{font-size:16px;fill:#4a6257}
+      .title{font-size:20px;font-weight:680;letter-spacing:-.25px}.body{font-size:16px;fill:#41594e}
+      .key{font-size:15px;fill:#41594e}.strong{font-size:15px;fill:#214e3e;font-weight:650}
+      .card{fill:white;stroke:#cedad0;stroke-width:1.5}.service{fill:#eaf1e9;stroke:#becebf;stroke-width:1.5}
+      .queue{fill:#fff1e6;stroke:#e5c4aa;stroke-width:1.5}
+      .line{stroke:#48735f;stroke-width:2;fill:none;stroke-linecap:round;marker-end:url(#arrow)}
+      .both{marker-start:url(#arrow)}
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="998" height="611" rx="22" fill="#f7f8f3" stroke="#dce2d9" stroke-width="2"/>
+  <text class="heading" x="30" y="47">Как устроен Goulash</text>
+  <text class="sub" x="30" y="74">Запросы каталога, отправка закупки и обновление прайсов</text>
+
+  <g aria-label="Браузер">
+    <rect class="card" x="30" y="101" width="178" height="87" rx="12"/>
+    <text class="title" x="47" y="135">Браузер</text>
+    <text class="body" x="47" y="163">React SPA</text>
+  </g>
+  <g aria-label="Nginx">
+    <rect class="card" x="264" y="101" width="172" height="87" rx="12"/>
+    <text class="title" x="281" y="135">Nginx</text>
+    <text class="body" x="281" y="163">HTTPS · порт 443</text>
+  </g>
+  <g aria-label="Go API">
+    <rect class="service" x="497" y="101" width="208" height="87" rx="12"/>
+    <text class="title" x="514" y="135">Go API</text>
+    <text class="body" x="514" y="163">REST, SPA, Swagger</text>
+  </g>
+  <path class="line" d="M215 145h41"/><path class="line" d="M443 145h46"/><path class="line both" d="M713 145h42"/>
+
+  <g aria-label="Очередь сообщений">
+    <rect class="queue" x="30" y="210" width="406" height="84" rx="12"/>
+    <text class="title" x="47" y="243">RabbitMQ</text>
+    <text class="body" x="47" y="270">Очередь с идентификаторами заданий</text>
+  </g>
+  <g aria-label="Go worker">
+    <rect class="service" x="497" y="210" width="208" height="84" rx="12"/>
+    <text class="title" x="514" y="243">Go worker</text>
+    <text class="body" x="514" y="270">Отправка закупки</text>
+  </g>
+  <path class="line both" d="M444 252h45"/><path class="line both" d="M713 252h42"/>
+
+  <g aria-label="Источники по расписанию">
+    <rect class="card" x="30" y="316" width="406" height="84" rx="12"/>
+    <text class="title" x="47" y="349">Открытые прайсы поставщиков</text>
+    <text class="body" x="47" y="376">По таймеру systemd и после релиза</text>
+  </g>
+  <g aria-label="Импорт">
+    <rect class="service" x="497" y="316" width="208" height="84" rx="12"/>
+    <text class="title" x="514" y="349">Go import</text>
+    <text class="body" x="514" y="376">Разбор и запись цен</text>
+  </g>
+  <path class="line" d="M444 358h45"/><path class="line" d="M713 358h42"/>
+
+  <g aria-label="Общая база PostgreSQL">
+    <rect x="764" y="101" width="206" height="299" rx="12" fill="#214e3e"/>
+    <text x="781" y="138" style="fill:#fff;font-size:23px;font-weight:680">PostgreSQL</text>
+    <text x="781" y="165" style="fill:#dce9dd;font-size:16px">Данные сервиса</text>
+    <path d="M781 182H953" stroke="#567968"/>
+    <g style="font-size:16px">
+      <text x="781" y="213" style="fill:#fff">Поставщики и цены</text>
+      <text x="781" y="243" style="fill:#fff">Снимки источников</text>
+      <text x="781" y="273" style="fill:#fff">Закупки и позиции</text>
+      <text x="781" y="303" style="fill:#fff">Задания и статусы</text>
+    </g>
+    <path d="M781 330H953" stroke="#567968"/>
+    <text x="781" y="359" style="fill:#dce9dd;font-size:15px">Том Docker</text>
+    <text x="781" y="381" style="fill:#fff;font-size:16px">catalog-data</text>
+  </g>
+
+  <path d="M30 430h940" stroke="#d3ddd2" stroke-width="1.5"/>
+  <text x="30" y="472" style="font-size:25px;font-weight:680">Доставка релиза на VPS</text>
+  <g aria-label="CI и CD">
+    <rect class="card" x="30" y="492" width="194" height="92" rx="10"/>
+    <text class="title" x="45" y="526">GitHub Actions</text>
+    <text class="key" x="45" y="554">Проверки, сборка</text>
+    <rect class="card" x="265" y="492" width="194" height="92" rx="10"/>
+    <text class="title" x="280" y="526">GitHub Releases</text>
+    <text class="key" x="280" y="554">Образы и SHA-256</text>
+    <rect class="card" x="500" y="492" width="207" height="92" rx="10"/>
+    <text class="title" x="516" y="526">Таймер на VPS</text>
+    <text class="key" x="516" y="554">Загрузка и сверка</text>
+    <rect class="service" x="752" y="492" width="218" height="92" rx="10"/>
+    <text class="title" x="768" y="526">Docker Compose</text>
+    <text class="key" x="768" y="554">Запуск и проверка</text>
+    <path class="line" d="M231 538h26"/><path class="line" d="M466 538h26"/><path class="line" d="M714 538h30"/>
+  </g>
+</svg>
