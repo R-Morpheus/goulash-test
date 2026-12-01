@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Columns3, FolderOpen, Trash2 } from 'lucide-react'
 import { CompareDialog, Modal } from './Dialogs'
+import { searchCatalog } from './api'
+import { SelectMenu } from './SelectMenu'
 import { CandidateEditor } from './PurchaseCandidate'
 import {
   addCandidate, createPurchase, errorText, getPurchase, getPurchaseComparison, listPurchases, removeCandidate, removePurchase,
@@ -86,12 +88,11 @@ export function SavePurchaseDialog({ entry, context, onClose, onOpen }: {
           <button className="pu-btn" onClick={onClose}>Продолжить поиск</button>
         </div>
       </> : !purchases ? <Loading error={loadError} retry={retry} /> : <form onSubmit={save} className="pu-form">
-        <label className="pu-field">Куда сохранить
-          <select value={target} onChange={event => { setTarget(event.target.value); setError('') }} disabled={busy}>
-            <option value="new">Новая закупка</option>
-            {purchases.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
-          </select>
-        </label>
+        <div className="pu-field"><span>Куда сохранить</span>
+          <SelectMenu label="Куда сохранить" value={target} disabled={busy}
+            options={[{ value: 'new', label: 'Новая закупка' }, ...purchases.map(item => ({ value: item.id, label: item.name }))]}
+            onChange={value => { setTarget(value); setError('') }} />
+        </div>
         {selected && <p className="pu-context">В закупке сохраняется одно предложение на поставщика. Если он уже добавлен, новый товар заменит прежний. Заметка и статус сохранятся.</p>}
         {target === 'new' && <label className="pu-field">Название закупки
           <input required maxLength={120} value={name} onChange={event => setName(event.target.value)} disabled={busy} />
@@ -133,8 +134,46 @@ function PurchaseList({ onOpen }: { onOpen: (id: string) => void }) {
 function SavedComparison({ purchase, onClose }: { purchase: PurchaseDetail; onClose: () => void }) {
   const loader = useCallback(() => getPurchaseComparison(purchase.id), [purchase.id])
   const { data, error, retry } = useLoad(loader)
+  const [picked, setPicked] = useState<string[] | null>(null)
+  const [catalog, setCatalog] = useState<Entry[] | null>(null)
+  const [catalogError, setCatalogError] = useState(false)
+  const [catalogAttempt, setCatalogAttempt] = useState(0)
+  const saved = data?.items ?? []
+  const canCompare = saved.length >= 2
+  useEffect(() => {
+    if (!canCompare) return
+    const request = new AbortController()
+    const params = new URLSearchParams({ q: purchase.query, destination: purchase.destination })
+    if (purchase.quantity && purchase.unit) {
+      params.set('quantity', String(purchase.quantity))
+      params.set('unit', purchase.unit)
+      params.set('offerUnit', purchase.unit)
+    }
+    setCatalogError(false)
+    searchCatalog(params.toString(), request.signal).then(result => {
+      if (!request.signal.aborted) setCatalog(result)
+    }).catch(() => {
+      if (!request.signal.aborted) setCatalogError(true)
+    })
+    return () => request.abort()
+  }, [canCompare, purchase.query, purchase.destination, purchase.quantity, purchase.unit, catalogAttempt])
+  const savedSuppliers = new Set(saved.map(entry => entry.offer.supplierId))
+  const options = [...saved, ...(catalog ?? []).filter(entry => !savedSuppliers.has(entry.offer.supplierId))]
+  const byID = new Map(options.map(option => [option.offer.id, option]))
+  const ids = picked ?? saved.slice(0, 10).map(item => item.offer.id)
+  const visible = ids.flatMap(id => {
+    const entry = byID.get(id)
+    return entry ? [entry] : []
+  })
   const subtitle = [purchase.name, contextSummary(purchase)].filter(Boolean).join(' · ')
-  return <CompareDialog entries={data?.items ?? []} subtitle={subtitle} onClose={onClose}>
+  return <CompareDialog entries={visible} alternatives={options} subtitle={subtitle} onClose={onClose}
+    savedOfferIds={new Set(saved.map(entry => entry.offer.id))}
+    onReplace={(oldId, next) => setPicked(ids.map(id => id === oldId ? next.offer.id : id))}
+    onAdd={next => setPicked([...ids, next.offer.id])}
+    alternativesMessage={catalogError
+      ? <div className="om-alt-status"><span>Другие предложения каталога временно недоступны.</span>
+          <button type="button" className="om-swap" onClick={() => setCatalogAttempt(n => n + 1)}>Повторить поиск</button></div>
+      : !catalog && canCompare ? <span role="status">Ищем другие предложения…</span> : undefined}>
     {!data ? <div className="om-body pu-load">
       {error ? <><p role="alert">{error}</p><button className="pu-btn" onClick={retry}>Повторить загрузку</button></>
         : <p role="status">Загружаем сохранённые предложения…</p>}

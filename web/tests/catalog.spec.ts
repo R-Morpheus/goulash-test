@@ -40,7 +40,7 @@ test('закупщик сравнивает две реальные цены н�
 
   await page.goto('/');
   await expect(page.getByRole('searchbox', { name: 'Что закупаем' })).toHaveValue('какао');
-  await expect(page.getByRole('combobox', { name: /Куда доставить/ })).toHaveValue('kazan');
+  await expect(page.getByRole('combobox', { name: /Куда доставить/ })).toHaveText('Казань');
   await expect(card(page, /Приправы/i)).toContainText(rub(ingredient.quote.totalKopecks));
   const second = card(page, /Ингерман/i);
   await expect(second).toContainText(rub(ingerman.quote.totalKopecks));
@@ -90,19 +90,20 @@ test('показывает ограничения на 7 и 100 кг и цену
   await expect(item).toContainText(/индивидуальн/i);
 });
 
-test('восстанавливается из пустой выдачи и ограничивает сравнение четырьмя позициями', async ({ page }) => {
+test('восстанавливается из пустой выдачи и ограничивает сравнение десятью поставщиками', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('searchbox').fill('нет-такого-ингредиента-184');
   await page.getByRole('button', { name: 'Найти', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Предложений не найдено' })).toBeVisible();
   const results = page.getByRole('region', { name: 'Предложения', exact: true });
-  await results.getByRole('button', { name: 'Все ингредиенты' }).click();
+  await results.getByRole('button', { name: 'Все продукты' }).click();
+  await page.getByRole('button', { name: 'Питьевая вода', exact: true }).click();
   const checks = results.getByRole('checkbox', { name: /В сравнение/ });
-  await expect(checks.nth(4)).toBeVisible();
-  for (let i = 0; i < 4; i++) await checks.nth(i).check();
-  await expect(checks.nth(4)).toBeDisabled();
+  await expect(checks).toHaveCount(12);
+  for (let i = 0; i < 10; i++) await checks.nth(i).check();
+  await expect(checks.nth(10)).toBeDisabled();
   await checks.first().uncheck();
-  await expect(checks.nth(4)).toBeEnabled();
+  await expect(checks.nth(10)).toBeEnabled();
   await page.getByRole('button', { name: 'Какао-порошок', exact: true }).click();
   await expect(results.getByRole('button', { name: 'Сравнить', exact: true })).toBeDisabled();
   await expect(card(page, /Ингерман/i)).toBeVisible();
@@ -125,10 +126,11 @@ test('на телефоне сравнение прокручивается вн
 });
 
 test('подмена ответа поставщика: неизвестная доставка явно отмечена', async ({ page }) => {
-  await page.route('**/api/v1/suppliers/ingerman', async route => {
+  await page.route('**/api/v1/offers?**', async route => {
     const response = await route.fetch();
-    const supplier: Supplier = await response.json();
-    await route.fulfill({ response, json: { ...supplier, deliveryScope: 'unknown' } });
+    const data = await response.json();
+    data.suppliers.ingerman.deliveryScope = 'unknown';
+    await route.fulfill({ response, json: data });
   });
   await page.goto('/?q=какао');
   const offer = card(page, /Ингерман/i);

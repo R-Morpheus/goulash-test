@@ -7,7 +7,10 @@ function offerCard(page: Page, supplier: RegExp) {
 async function saveOffer(page: Page, supplier: RegExp, name: string, existing = false) {
   await offerCard(page, supplier).getByRole('button', { name: 'Добавить в закупку' }).click();
   const dialog = page.getByRole('dialog', { name: 'Сохранить в закупку' });
-  if (existing) await dialog.getByLabel('Куда сохранить').selectOption({ label: name });
+  if (existing) {
+    await dialog.getByRole('combobox', { name: 'Куда сохранить' }).click();
+    await dialog.getByRole('option', { name, exact: true }).click();
+  }
   else await dialog.getByLabel('Название закупки').fill(name);
   await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click();
   await dialog.getByRole('button', { name: 'Открыть закупку' }).click();
@@ -25,12 +28,13 @@ test('закупщик сохраняет двух поставщиков, во�
   const id = new URL(page.url()).hash.split('/')[1];
   try {
     const candidate = page.getByRole('article', { name: /Ингерман/i });
-    await candidate.getByLabel('Статус контакта').selectOption({ label: 'Ждём КП' });
+    await candidate.getByRole('combobox', { name: 'Статус контакта' }).click();
+    await page.getByRole('option', { name: 'Ждём КП' }).click();
     await candidate.getByLabel('Заметка').fill(note);
     await candidate.getByRole('button', { name: 'Сохранить изменения' }).click();
     await expect(candidate).toContainText('Изменения сохранены');
     await page.reload();
-    await expect(candidate.getByLabel('Статус контакта')).toHaveValue('awaiting_quote');
+    await expect(candidate.getByLabel('Статус контакта')).toHaveText('Ждём КП');
     await expect(candidate.getByLabel('Заметка')).toHaveValue(note);
 
     await candidate.getByRole('button', { name: 'Сохранённые условия' }).click();
@@ -51,7 +55,7 @@ test('закупщик сохраняет двух поставщиков, во�
     await page.getByRole('link', { name: 'Каталог', exact: true }).click();
     await saveOffer(page, /Приправы/i, name, true);
     await expect(page.getByRole('article')).toHaveCount(2);
-    await expect(candidate.getByLabel('Статус контакта')).toHaveValue('awaiting_quote');
+    await expect(candidate.getByLabel('Статус контакта')).toHaveText('Ждём КП');
   } finally {
     await page.request.delete('/api/v1/purchases/' + id);
   }
@@ -106,7 +110,8 @@ test('две вкладки показывают конфликт и позво�
     await other.goto(url);
     const stale = other.getByRole('article', { name: /Ингерман/i });
     await stale.getByLabel('Заметка').fill('Отправить спецификацию.');
-    await editor.getByLabel('Статус контакта').selectOption({ label: 'Ждём КП' });
+    await editor.getByRole('combobox', { name: 'Статус контакта' }).click();
+    await page.getByRole('option', { name: 'Ждём КП' }).click();
     await editor.getByRole('button', { name: 'Сохранить изменения' }).click();
     await expect(editor).toContainText('Изменения сохранены');
     await stale.getByRole('button', { name: 'Сохранить изменения' }).click();
@@ -115,7 +120,7 @@ test('две вкладки показывают конфликт и позво�
     await stale.getByRole('button', { name: 'Сохранить мою версию' }).click();
     await expect(stale).toContainText('Изменения сохранены');
     await page.reload();
-    await expect(editor.getByLabel('Статус контакта')).toHaveValue('awaiting_quote');
+    await expect(editor.getByLabel('Статус контакта')).toHaveText('Ждём КП');
     await expect(editor.getByLabel('Заметка')).toHaveValue('Отправить спецификацию.');
     await editor.getByRole('button', { name: 'Убрать поставщика' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Убрать поставщика' }).click();

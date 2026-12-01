@@ -3,6 +3,7 @@ import { Check, ChevronDown, Copy, ExternalLink, FileText } from 'lucide-react'
 import { errorText, getPurchase, PurchaseError, updateCandidate, type Candidate, type ContactStatus, type PurchaseDetail } from './purchaseApi'
 import { requestText } from './purchaseText'
 import { formatDate, rub } from './types'
+import { SelectMenu } from './SelectMenu'
 import { OfferDialog } from './Dialogs'
 
 const statuses = {
@@ -84,10 +85,10 @@ export function CandidateEditor({ candidate, purchase, onRemove }: { candidate: 
     } finally { setBusy(false) }
   }
   const { supplier, offer } = base
-  const email = supplier.contactEmail?.trim()
+  const email = supplier.profile?.demo ? undefined : supplier.contactEmail?.trim()
   return <article className="pu-card" aria-label={supplier.name}>
     <header className="pu-card-head">
-      <div><h2>{supplier.name}</h2><p>{offer.name}</p></div>
+      <div><h2><a className="om-name-link" href={'#supplier/' + encodeURIComponent(supplier.id)}>{supplier.name}</a></h2><p>{offer.name}{supplier.profile?.demo && ' · Демо'}</p></div>
       <span className={'pu-status pu-status-' + base.status}>{statuses[base.status]}</span>
     </header>
     <div className="pu-facts">
@@ -99,11 +100,11 @@ export function CandidateEditor({ candidate, purchase, onRemove }: { candidate: 
         {/^https?:\/\//i.test(offer.sourceUrl) && <a className="pu-source" href={offer.sourceUrl} target="_blank" rel="noopener noreferrer">Источник предложения<ExternalLink size={12} aria-hidden /></a>}</div>
     </div>
     <form className="pu-editor" onSubmit={save}>
-      <label className="pu-field">Статус контакта
-        <select value={status} disabled={busy} onChange={event => { setStatus(event.target.value as ContactStatus); setSaved(false) }}>
-          {Object.entries(statuses).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-        </select>
-      </label>
+      <div className="pu-field"><span>Статус контакта</span>
+        <SelectMenu label="Статус контакта" value={status} disabled={busy}
+          options={Object.entries(statuses).map(([value, label]) => ({ value, label }))}
+          onChange={value => { setStatus(value as ContactStatus); setSaved(false) }} />
+      </div>
       <label className="pu-field">Заметка
         <textarea rows={2} maxLength={2000} value={note} disabled={busy} onChange={event => { setNote(event.target.value); setSaved(false) }}
           placeholder="Например, когда поставщик обещал прислать КП" />

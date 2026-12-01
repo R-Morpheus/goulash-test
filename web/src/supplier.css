@@ -1,0 +1,51 @@
+.seller-page { display: grid; gap: 18px; }
+.seller-back, .seller-kicker, .seller-header, .seller-panel h2, .seller-meta > div, .review-average, .seller-score button, .warehouse-line { display: flex; align-items: center; gap: 8px; }
+.seller-back { color: var(--green); text-decoration: none; width: fit-content; font-weight: 560; }
+.seller-header { padding: clamp(20px,4vw,36px); gap: 20px; border-radius: 16px; background: #e6eee2; }
+.seller-monogram { display: grid; place-items: center; flex: none; width: 70px; height: 70px; border-radius: 18px; background: #2f5340; color: #fff; font-size: 1.65rem; }
+.seller-kicker { color: #405b48; font-size: .9rem; }
+.seller-header h1 { margin: 4px 0 8px; line-height: 1.07; letter-spacing: -.045em; font-weight: 650; font-size: clamp(1.7rem,4vw,2.7rem); overflow-wrap: anywhere; }
+.seller-meta { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.seller-meta > div, .seller-panel { padding: clamp(16px,2.3vw,26px); background: white; border-radius: 14px; border: 1px solid var(--line); }
+.seller-meta > div { align-items: flex-start; line-height: 1.5; color: var(--muted); font-size: .92rem; }
+.seller-meta svg { color: var(--green); flex: none; }
+.seller-meta strong { display: block; font-size: 1.04rem; color: var(--ink); }
+.seller-columns { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+.seller-panel { min-width: 0; }
+.seller-panel h2 { font-size: 1.35rem; letter-spacing: -.03em; margin: 0 0 12px; flex-wrap: wrap; }
+.seller-products, .seller-reviews { margin: 0; padding: 0; list-style: none; }
+.seller-products li + li, .seller-reviews li + li { border-top: 1px solid var(--line); }
+.seller-products button { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; width: 100%; text-align: left; padding: 13px 0; }
+.seller-products button:hover strong { text-decoration: underline; }
+.seller-products small { margin-top: 4px; display: block; color: var(--muted); }
+.seller-price { color: var(--green); font-weight: 580; }
+.seller-reviews li { padding: 12px 0; }
+.seller-reviews li > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.seller-reviews li span, .review-average { color: #82561f; }
+.seller-reviews p { color: var(--muted); line-height: 1.5; margin: 6px 0 0; }
+.review-average { margin-left: auto; font-size: .96rem; }
+.seller-estimate form { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1.3fr) minmax(85px,.6fr) auto; align-items: end; gap: 12px; }
+.seller-estimate form > button { min-height: 44px; }
+.estimate-result { background: #edf4eb; border-radius: 10px; margin-top: 15px; padding: 14px 18px; display: flex; gap: 16px 30px; flex-wrap: wrap; }
+.estimate-result strong { display: block; margin-top: 4px; }
+.estimate-result span, .estimate-result p, .demo-note { color: var(--muted); font-size: .9rem; }
+.estimate-result p { width: 100%; margin: 0; }
+.demo-note { margin: 0; }
+.demo-label { display: inline-flex; align-items: center; border: 1px solid #d5dccb; background: #f0f3e8; color: #4a5b3e; border-radius: 5px; font-size: .76rem; font-weight: 600; padding: 2px 6px; }
+.card-supplier-facts, .results-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.card-supplier-facts { margin-top: 12px; color: var(--muted); font-size: .86rem; }
+.supplier-name { text-decoration: none; text-underline-offset: .15em; }
+.supplier-name:hover { text-decoration: underline; }
+.seller-score { position: relative; display: inline-flex; }
+.seller-score button { color: #37573f; font-size: .84rem; padding: 4px 1px; gap: 4px; }
+.seller-score svg:first-child { color: #9c691e; }
+.score-hint { display: none; position: absolute; left: 0; bottom: calc(100% + 5px); width: min(185px,65vw); padding: 10px; background: #243f30; color: white; font-size: .86rem; line-height: 1.45; border-radius: 8px; z-index: 4; }
+.seller-score:hover .score-hint, .seller-score:focus-within .score-hint, .seller-score[data-pinned=true] .score-hint { display: block; }
+@media (max-width:740px) {
+  .seller-meta, .seller-columns { grid-template-columns: 1fr; }
+  .seller-estimate form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .seller-product, .seller-estimate form > button { grid-column: 1/-1; }
+  .seller-header { gap: 12px; }
+  .seller-monogram { width: 46px; height: 46px; font-size: 1.15rem; }
+  .card-supplier-facts .score-hint { left: auto; right: 0; }
+}

@@ -1,43 +1,45 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { BookmarkPlus, CalendarDays, Check, ChevronDown, Columns3, ExternalLink, LoaderCircle, MapPin, Search, SearchX, Truck } from 'lucide-react';
+import { BookmarkPlus, CalendarDays, Check, Columns3, ExternalLink, LoaderCircle, MapPin, Search, SearchX, Truck } from 'lucide-react';
 import { searchCatalog } from './api';
 import { CompareDialog, OfferDialog } from './Dialogs';
-import { formatDate, rub, supplierName, unitLabel } from './types';
+import { cities, cityLabel, formatDate, rub, supplierName, unitLabel, units } from './types';
 import type { Entry, Unit } from './types';
+import { Reputation } from './Reputation';
+import { SelectMenu } from './SelectMenu';
 import type { PurchaseContext } from './purchaseApi';
 
 interface Filters {
   q: string;
   destination: string;
   quantity: string;
-  unit: Unit;
+  unit: Unit | '';
   category: string;
 }
 
 const initial: Filters = { q: 'какао', destination: 'kazan', quantity: '10', unit: 'kg', category: '' };
-const cities = [
-  ['', 'Все направления'], ['kazan', 'Казань'], ['moscow', 'Москва'],
-  ['saint-petersburg', 'Санкт-Петербург'], ['RU', 'Россия'],
-] as const;
+const allProducts: Filters = { q: '', destination: '', quantity: '', unit: '', category: '' };
 const examples: { label: string; filters: Filters }[] = [
+  { label: 'Питьевая вода', filters: { ...initial, q: 'вода', quantity: '20', unit: 'l' } },
+  { label: 'Молоко', filters: { ...initial, q: 'молоко', unit: 'l' } },
+  { label: 'Яйца', filters: { ...initial, q: 'яйца', quantity: '30', unit: 'pcs' } },
   { label: 'Какао-порошок', filters: initial },
   { label: 'Белый кунжут', filters: { ...initial, q: 'кунжут белый', destination: 'moscow', quantity: '2' } },
   { label: 'Ваниль', filters: { ...initial, q: 'ваниль', destination: 'saint-petersburg', quantity: '2', unit: 'pack-50g' } },
-  { label: 'Все ингредиенты', filters: { q: '', destination: '', quantity: '', unit: 'kg', category: 'bakery-ingredients' } },
+  { label: 'Все продукты', filters: allProducts },
 ];
 
 function readFilters(): Filters {
   const params = new URLSearchParams(window.location.search);
-  if (!['q', 'destination', 'quantity', 'unit', 'category'].some(key => params.has(key))) return initial;
+  if (!['q', 'destination', 'quantity', 'unit', 'offerUnit', 'category'].some(key => params.has(key))) return initial;
   const place = (params.get('destination') ?? '').toLocaleLowerCase('ru');
-  const destination = cities.find(([id, name]) => id.toLowerCase() === place || name.toLocaleLowerCase('ru') === place);
+  const destination = cities.find(city => city.value.toLowerCase() === place || city.label.toLocaleLowerCase('ru') === place);
   const quantity = params.get('quantity') ?? '';
   return {
     q: (params.get('q') ?? '').slice(0, 160),
-    destination: destination?.[0] ?? '',
+    destination: destination?.value ?? '',
     quantity: /^\d+$/.test(quantity) && Number(quantity) >= 1 && Number(quantity) <= 1_000_000 ? String(Number(quantity)) : '',
-    unit: params.get('unit') === 'pack-50g' ? 'pack-50g' : 'kg',
+    unit: units.find(item => item.value === (params.get('offerUnit') ?? params.get('unit')))?.value ?? (quantity ? 'kg' : ''),
     category: params.get('category') === 'bakery-ingredients' ? 'bakery-ingredients' : '',
   };
 }
@@ -47,7 +49,8 @@ function queryString(filters: Filters) {
   const params = new URLSearchParams({ q: filters.q.trim() });
   if (filters.destination) params.set('destination', filters.destination);
   if (filters.category) params.set('category', filters.category);
-  if (filters.quantity) {
+  if (filters.unit) params.set('offerUnit', filters.unit);
+  if (filters.quantity && filters.unit) {
     params.set('quantity', filters.quantity);
     params.set('unit', filters.unit);
   }
@@ -72,9 +75,9 @@ function OfferCard({ entry, checked, limitReached, onToggle, onDetails, onSave }
       <div className="card-top">
         <div className="supplier-identity">
           <span className="supplier-mark" data-supplier={offer.supplierId} aria-hidden="true">{initials}</span>
-          <span className="supplier-name">{name}</span>
+          <a className="supplier-name" href={'#supplier/' + encodeURIComponent(offer.supplierId)}>{name}</a>
         </div>
-        <label className="compare-check" title={limitReached && !checked ? 'Можно сравнить до четырёх предложений' : undefined}>
+        <label className="compare-check" title={limitReached && !checked ? 'Можно сравнить до десяти поставщиков' : undefined}>
           <input type="checkbox" checked={checked} disabled={limitReached && !checked} onChange={onToggle}
             aria-label={`В сравнение: ${name}, ${offer.name}`} />
           <span>В сравнение</span>
@@ -88,13 +91,20 @@ function OfferCard({ entry, checked, limitReached, onToggle, onDetails, onSave }
         {reference && <span className="unit-price">при заказе от {reference.minQuantity} {unit}</span>}
         {offer.quoteReason && <span className="quote-reason">{offer.quoteReason}</span>}
       </div>
-      <div className="delivery-line"><Truck size={16} aria-hidden="true" />
-        {supplier?.deliveryScope === 'RU' ? 'Доставка по России' : 'Доставку нужно уточнить'}
+      <div className="card-supplier-facts">
+        <span className="warehouse-line"><MapPin size={15} aria-hidden />{supplier?.profile?.warehouseCity ? 'Склад · ' + cityLabel(supplier.profile.warehouseCity) : 'Склад уточняется'}</span>
+        <Reputation supplier={supplier} />
+      </div>
+      <div className="delivery-line"><Truck size={16} aria-hidden />
+        {offer.delivery ? 'Доставка · ' + cityLabel(offer.delivery.toCity) + ' · ≈ ' + rub(offer.delivery.costKopecks) + ' · ' + offer.delivery.minDays + '–' + offer.delivery.maxDays + ' дн.'
+          : supplier?.deliveryScope === 'RU' ? 'Доставка по России' : 'Доставку нужно уточнить'}
       </div>
       <div className="card-footer">
         <div className="source-meta">
-          <a className="offer-source" href={offer.sourceUrl} target="_blank" rel="noreferrer">Источник <ExternalLink size={13} aria-hidden="true" /></a>
-          <span className="checked-date"><CalendarDays size={13} aria-hidden="true" /> Проверено {formatDate(offer.checkedAt)}</span>
+          {supplier?.profile?.demo ? <span className="demo-label">Демо</span> : <>
+            <a className="offer-source" href={offer.sourceUrl} target="_blank" rel="noreferrer">Источник <ExternalLink size={13} aria-hidden="true" /></a>
+            <span className="checked-date"><CalendarDays size={13} aria-hidden="true" /> Проверено {formatDate(offer.checkedAt)}</span>
+          </>}
         </div>
         <div className="card-actions">
           <button type="button" className="details-button" onClick={onDetails}>Подробнее</button>
@@ -183,16 +193,20 @@ export default function Catalog({ onSelectionCountChange, compareRequest, onSave
     });
   }
 
-  function toggle(id: string) {
-    setSelected(current => {
-      if (current.includes(id)) return current.filter(item => item !== id);
-      return current.length < 4 ? [...current, id] : current;
-    });
-  }
-
   const result = loaded?.key === query ? loaded : null;
   const entries = result?.entries ?? [];
   const compared = selected.flatMap(id => entries.filter(item => item.offer.id === id));
+  const distinctOffers = entries.filter((entry, i) => entries.findIndex(item => item.offer.supplierId === entry.offer.supplierId) === i);
+
+  function toggle(entry: Entry) {
+    setSelected(current => {
+      if (current.includes(entry.offer.id)) return current.filter(id => id !== entry.offer.id);
+      const previous = entries.find(item => item.offer.supplierId === entry.offer.supplierId && current.includes(item.offer.id));
+      if (previous) return current.map(id => id === previous.offer.id ? entry.offer.id : id);
+      return current.length < 10 ? [...current, entry.offer.id] : current;
+    });
+  }
+
   return (
     <div className="catalog" id="catalog">
       <section className="search-panel" aria-label="Поиск по каталогу">
@@ -203,24 +217,19 @@ export default function Catalog({ onSelectionCountChange, compareRequest, onSave
               <input type="search" value={draft.q} maxLength={160} placeholder="Товар или ингредиент"
                 onChange={e => setDraft({ ...draft, q: e.target.value, category: '' })} /></span>
           </label>
-          <label className="search-field city-field">
-            <span>Куда доставить</span>
-            <span className="field-control"><MapPin size={17} aria-hidden="true" />
-              <select value={draft.destination} onChange={e => setDraft({ ...draft, destination: e.target.value })}>
-                {cities.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-              </select><ChevronDown size={15} aria-hidden="true" /></span>
-          </label>
+          <div className="search-field city-field"><span>Куда доставить</span>
+            <SelectMenu label="Куда доставить" value={draft.destination} options={cities}
+              onChange={destination => setDraft({ ...draft, destination })} />
+          </div>
           <label className="search-field volume-field">
             <span>Объём</span><span className="field-control">
               <input type="number" min="1" max="1000000" step="1" placeholder="Любой" value={draft.quantity}
-                onChange={e => setDraft({ ...draft, quantity: e.target.value })} /></span>
+                onChange={e => setDraft({ ...draft, quantity: e.target.value, unit: draft.unit || (e.target.value ? 'kg' : '') })} /></span>
           </label>
-          <label className="search-field unit-field">
-            <span>Единица</span><span className="field-control">
-              <select value={draft.unit} onChange={e => setDraft({ ...draft, unit: e.target.value as Unit })}>
-                <option value="kg">Кг</option><option value="pack-50g">Уп. 50 г</option>
-              </select><ChevronDown size={15} aria-hidden="true" /></span>
-          </label>
+          <div className="search-field unit-field"><span>Единица</span>
+            <SelectMenu label="Единица" value={draft.unit} options={[{ value: '', label: 'Все единицы' }, ...units]}
+              onChange={unit => setDraft({ ...draft, unit: unit as Filters['unit'], quantity: unit ? draft.quantity : '' })} />
+          </div>
           <button type="submit" className="search-submit"><Search size={17} aria-hidden="true" /> Найти</button>
         </form>
         <div className="presets" role="group" aria-label="Примеры закупок">
@@ -234,10 +243,15 @@ export default function Catalog({ onSelectionCountChange, compareRequest, onSave
           <div className="results-heading"><h2 id="results-title">Предложения</h2>
             {result && !result.failed && <span className="result-count" aria-label={`Найдено: ${entries.length}`}>{entries.length}</span>}
           </div>
+          <div className="results-actions">
+          {selected.length === 0 && distinctOffers.length >= 10 && <button className="details-button" type="button" onClick={() => {
+            setSelected(distinctOffers.slice(0, 10).map(item => item.offer.id));
+            setComparing(true);
+          }}>Сравнить 10 поставщиков</button>}
           <button type="button" className="compare-button" disabled={selected.length < 2}
-            onClick={() => setComparing(true)} title={selected.length < 2 ? 'Отметьте от двух до четырёх предложений' : undefined}>
+            onClick={() => setComparing(true)} title={selected.length < 2 ? 'Отметьте от двух до десяти поставщиков' : undefined}>
             <Columns3 size={17} aria-hidden="true" />Сравнить{selected.length > 0 && ` (${selected.length})`}
-          </button>
+          </button></div>
         </div>
         <span className="sr-only" role="status">{!result ? 'Идёт поиск' : result.failed ? 'Ошибка загрузки' : `Найдено предложений: ${entries.length}`}</span>
         {!result ? (
@@ -247,17 +261,20 @@ export default function Catalog({ onSelectionCountChange, compareRequest, onSave
             <button type="button" className="details-button" onClick={() => setAttempt(n => n + 1)}>Повторить поиск</button></div>
         ) : entries.length ? (
           <div className="offers-grid">{entries.map(entry =>
-            <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} limitReached={selected.length >= 4}
-              onToggle={() => toggle(entry.offer.id)} onDetails={() => setDetail(entry)} onSave={() => save(entry)} />)}</div>
+            <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} limitReached={selected.length >= 10 && !compared.some(item => item.offer.supplierId === entry.offer.supplierId)}
+              onToggle={() => toggle(entry)} onDetails={() => setDetail(entry)} onSave={() => save(entry)} />)}</div>
         ) : (
           <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Предложений не найдено</h3>
             <p>Попробуйте другое название товара или посмотрите предложения по всем направлениям.</p>
-            <button type="button" className="details-button" onClick={() => apply(examples[3].filters)}>Все ингредиенты</button></div>
+            <button type="button" className="details-button" onClick={() => apply(allProducts)}>Все продукты</button></div>
         )}
-        {selected.length === 4 && <p className="selection-limit" role="status"><Check size={15} aria-hidden="true" /> Выбраны четыре предложения. Снимите отметку, чтобы добавить другое.</p>}
+        {selected.length === 10 && <p className="selection-limit" role="status"><Check size={15} aria-hidden="true" /> Выбраны 10 поставщиков. Их можно заменить в таблице сравнения.</p>}
       </section>
       {detail && <OfferDialog entry={detail} onClose={() => setDetail(null)} onSave={() => save(detail)} />}
-      {comparing && compared.length >= 2 && <CompareDialog entries={compared} onClose={() => setComparing(false)} />}
+      {comparing && compared.length >= 2 && <CompareDialog entries={compared} alternatives={entries}
+        onAdd={next => toggle(next)}
+        onReplace={(oldId, next) => setSelected(current => current.map(id => id === oldId ? next.offer.id : id))}
+        onClose={() => setComparing(false)} />}
     </div>
   );
 }
