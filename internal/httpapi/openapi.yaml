@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Goulash · API каталога поставщиков
-  version: 0.6.0
+  version: 0.7.0
   description: |
     Поиск по открытым прайсам и демонстрационному каталогу продуктов. Профили вымышленных компаний помечены profile.demo.
     Начните с GET /api/v1/offers и запроса «какао». Используйте id и supplierId
@@ -12,147 +12,8 @@ tags:
   - name: Предложения
   - name: Поставщики
   - name: Закупки
-  - name: Аккаунт
   - name: Состояние
 paths:
-  /api/v1/auth/register:
-    post:
-      operationId: registerBuyer
-      tags: [Аккаунт]
-      summary: Зарегистрироваться по почте и паролю
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/Registration'}
-      responses:
-        '201':
-          description: Аккаунт создан. Браузер получил сессионную cookie.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/Account'}
-        '400': {$ref: '#/components/responses/BadInput'}
-        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
-        '409': {$ref: '#/components/responses/DuplicateEmail'}
-        '413': {$ref: '#/components/responses/BodyTooLarge'}
-        '415': {$ref: '#/components/responses/UnsupportedMedia'}
-        '429': {$ref: '#/components/responses/AuthRateLimit'}
-        '500': {$ref: '#/components/responses/InternalError'}
-  /api/v1/auth/login:
-    post:
-      operationId: loginBuyer
-      tags: [Аккаунт]
-      summary: Войти в аккаунт
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/Credentials'}
-      responses:
-        '200':
-          description: Вход выполнен. Браузер получил сессионную cookie.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/Account'}
-        '400': {$ref: '#/components/responses/BadInput'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
-        '413': {$ref: '#/components/responses/BodyTooLarge'}
-        '415': {$ref: '#/components/responses/UnsupportedMedia'}
-        '429': {$ref: '#/components/responses/AuthRateLimit'}
-        '500': {$ref: '#/components/responses/InternalError'}
-  /api/v1/auth/logout:
-    post:
-      operationId: logoutBuyer
-      tags: [Аккаунт]
-      summary: Завершить текущую сессию
-      responses:
-        '204':
-          description: Сессионная cookie очищена.
-        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
-        '500': {$ref: '#/components/responses/InternalError'}
-  /api/v1/me:
-    get:
-      operationId: currentBuyer
-      tags: [Аккаунт]
-      summary: Получить почту и город закупщика
-      security: [{accountSession: []}]
-      responses:
-        '200':
-          description: Профиль текущего пользователя.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/Account'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '500': {$ref: '#/components/responses/InternalError'}
-    patch:
-      operationId: updateBuyer
-      tags: [Аккаунт]
-      summary: Изменить город доставки по умолчанию
-      security: [{accountSession: []}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/CityPreference'}
-      responses:
-        '200':
-          description: Обновлённый профиль.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/Account'}
-        '400': {$ref: '#/components/responses/BadInput'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
-        '413': {$ref: '#/components/responses/BodyTooLarge'}
-        '415': {$ref: '#/components/responses/UnsupportedMedia'}
-        '500': {$ref: '#/components/responses/InternalError'}
-  /api/v1/me/history:
-    get:
-      operationId: buyerHistory
-      tags: [Аккаунт]
-      summary: Получить последние поиски
-      security: [{accountSession: []}]
-      responses:
-        '200':
-          description: До 20 последних уникальных поисков, начиная с самого свежего.
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/SearchHistory'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '500': {$ref: '#/components/responses/InternalError'}
-    post:
-      operationId: saveBuyerSearch
-      tags: [Аккаунт]
-      summary: Сохранить параметры выполненного поиска
-      security: [{accountSession: []}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {$ref: '#/components/schemas/SavedSearch'}
-      responses:
-        '204':
-          description: Запрос сохранён. Повторный поиск переносит запись в начало списка.
-        '400': {$ref: '#/components/responses/BadInput'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
-        '413': {$ref: '#/components/responses/BodyTooLarge'}
-        '415': {$ref: '#/components/responses/UnsupportedMedia'}
-        '500': {$ref: '#/components/responses/InternalError'}
-  /api/v1/purchases/claim:
-    post:
-      operationId: claimGuestPurchases
-      tags: [Аккаунт]
-      summary: Перенести гостевые закупки в текущий аккаунт
-      security: [{accountSession: []}]
-      description: Браузер отправляет JWT и имеющуюся гостевую cookie с областью /api/v1/purchases.
-      responses:
-        '204':
-          description: Перенос завершён. Повторное обращение безопасно.
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
-        '500': {$ref: '#/components/responses/InternalError'}
   /api/v1/offers:
     get:
       operationId: searchOffers
@@ -265,13 +126,12 @@ paths:
       operationId: listPurchases
       tags: [Закупки]
       summary: Получить свои закупки
-      security: [{accountSession: []}, {visitorCookie: []}, {}]
+      security: [{visitorCookie: []}, {}]
       description: |
-        Для вошедшего пользователя список общий для всех его сессий.
-        Для гостя при первом обращении сервер выдаёт отдельную cookie на 180 дней.
+        При первом обращении сервер выдаёт cookie на 180 дней. Каждый браузер хранит свою подборку.
+        Если в браузере сохранилась действующая сессия предыдущей версии, его подборка пополнится снимками прежних закупок.
         Ответы раздела содержат Cache-Control private, no-store.
       responses:
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '200':
           description: Закупки посетителя.
           content:
@@ -286,7 +146,7 @@ paths:
       operationId: createPurchase
       tags: [Закупки]
       summary: Сохранить параметры закупки и при необходимости первого поставщика
-      security: [{accountSession: []}, {visitorCookie: []}, {}]
+      security: [{visitorCookie: []}, {}]
       description: |
         При повторе запроса с тем же id у того же владельца возвращается сохранённая закупка.
         Гость получает cookie при первом обращении. Для черновика достаточно названия.
@@ -296,7 +156,6 @@ paths:
           application/json:
             schema: {$ref: '#/components/schemas/CreatePurchase'}
       responses:
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '201':
           description: Сохранённая закупка.
           headers:
@@ -317,9 +176,8 @@ paths:
       operationId: getPurchase
       tags: [Закупки]
       summary: Открыть закупку с поставщиками, заметками и стоимостью партии
-      security: [{accountSession: []}, {visitorCookie: []}]
+      security: [{visitorCookie: []}]
       responses:
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '200':
           description: Сохранённая подборка.
           content:
@@ -331,9 +189,8 @@ paths:
       operationId: deletePurchase
       tags: [Закупки]
       summary: Удалить закупку со всеми кандидатами
-      security: [{accountSession: []}, {visitorCookie: []}]
+      security: [{visitorCookie: []}]
       responses:
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '204': {description: Закупка удалена.}
         '403': {$ref: '#/components/responses/ForbiddenOrigin'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -351,11 +208,10 @@ paths:
         Условия и характеристики товара можно сопоставить по полям offer и supplier.
         При наличии демопрофиля offer.delivery показывает срок и стоимость доставки до города закупки.
         Сведения о складе и отзывы берутся из сохранённого снимка supplier.profile.
-      security: [{accountSession: []}, {visitorCookie: []}]
+      security: [{visitorCookie: []}]
       parameters:
         - $ref: '#/components/parameters/PurchaseID'
       responses:
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '200':
           description: Все предложения закупки в порядке идентификаторов поставщиков. Для пустой закупки возвращается пустой массив.
           content:
@@ -379,7 +235,7 @@ paths:
       operationId: putCandidate
       tags: [Закупки]
       summary: Сохранить предложение поставщика в закупке
-      security: [{accountSession: []}, {visitorCookie: []}]
+      security: [{visitorCookie: []}]
       description: У каждого поставщика в закупке одно предложение. При его замене сохраняются статус и заметка.
       requestBody:
         required: true
@@ -392,7 +248,6 @@ paths:
               properties:
                 offerId: {type: string, minLength: 1, maxLength: 160}
       responses:
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '200': {$ref: '#/components/responses/SavedCandidate'}
         '400': {$ref: '#/components/responses/BadInput'}
         '403': {$ref: '#/components/responses/ForbiddenOrigin'}
@@ -404,7 +259,7 @@ paths:
       operationId: updateCandidate
       tags: [Закупки]
       summary: Изменить статус контакта или заметку
-      security: [{accountSession: []}, {visitorCookie: []}]
+      security: [{visitorCookie: []}]
       requestBody:
         required: true
         content:
@@ -421,7 +276,6 @@ paths:
                 status: {$ref: '#/components/schemas/ContactStatus'}
                 note: {type: string, maxLength: 2000, description: Пустая строка очищает заметку.}
       responses:
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '200': {$ref: '#/components/responses/SavedCandidate'}
         '400': {$ref: '#/components/responses/BadInput'}
         '403': {$ref: '#/components/responses/ForbiddenOrigin'}
@@ -438,9 +292,8 @@ paths:
       operationId: deleteCandidate
       tags: [Закупки]
       summary: Убрать поставщика из закупки
-      security: [{accountSession: []}, {visitorCookie: []}]
+      security: [{visitorCookie: []}]
       responses:
-        '401': {$ref: '#/components/responses/Unauthorized'}
         '204': {description: Поставщик удалён из закупки.}
         '403': {$ref: '#/components/responses/ForbiddenOrigin'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -466,11 +319,6 @@ paths:
               schema: {$ref: '#/components/schemas/Error'}
 components:
   securitySchemes:
-    accountSession:
-      type: apiKey
-      in: cookie
-      name: goulash_session
-      description: JWT в HttpOnly cookie. Регистрация и вход создают сессию сроком на семь дней. Выход отзывает текущую сессию.
     visitorCookie:
       type: apiKey
       in: cookie
@@ -490,23 +338,6 @@ components:
       description: Идентификатор из результатов поиска.
       schema: {type: string, minLength: 1}
   responses:
-    Unauthorized:
-      description: Требуется действующая сессия или корректная пара почты и пароля.
-      content:
-        application/json:
-          schema: {$ref: '#/components/schemas/Error'}
-    DuplicateEmail:
-      description: Эта почта уже зарегистрирована.
-      content:
-        application/json:
-          schema: {$ref: '#/components/schemas/Error'}
-    AuthRateLimit:
-      description: Достигнут лимит попыток. Повторите вход позднее.
-      headers:
-        Retry-After: {schema: {type: integer}, description: Время ожидания в секундах.}
-      content:
-        application/json:
-          schema: {$ref: '#/components/schemas/Error'}
     SavedCandidate:
       description: Сохранённое предложение, контакт и версия для следующей правки.
       content:
@@ -552,57 +383,6 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
-    BuyerCity:
-      type: string
-      enum: ['', kazan, moscow, saint-petersburg]
-    CityPreference:
-      type: object
-      required: [city]
-      properties:
-        city: {$ref: '#/components/schemas/BuyerCity'}
-    Credentials:
-      type: object
-      required: [email, password]
-      properties:
-        email: {type: string, format: email}
-        password: {type: string, format: password, writeOnly: true}
-    Registration:
-      allOf:
-        - {$ref: '#/components/schemas/Credentials'}
-        - type: object
-          properties:
-            password: {type: string, minLength: 8, description: Максимум 72 байта в UTF-8., writeOnly: true}
-            city: {$ref: '#/components/schemas/BuyerCity'}
-    Account:
-      type: object
-      required: [id, email, city]
-      properties:
-        id: {type: string, format: uuid}
-        email: {type: string, format: email}
-        city: {$ref: '#/components/schemas/BuyerCity'}
-    SavedSearch:
-      type: object
-      properties:
-        query: {type: string, maxLength: 160}
-        destination: {type: string, enum: ['', kazan, moscow, saint-petersburg, RU]}
-        category: {type: string, enum: ['', bakery-ingredients]}
-        quantity: {type: integer, minimum: 0, maximum: 1000000, description: Ноль для поиска без объёма.}
-        unit: {type: string, enum: ['', kg, l, pcs, pack-50g]}
-        offerUnit: {type: string, enum: ['', kg, l, pcs, pack-50g]}
-    SearchHistory:
-      type: object
-      required: [items]
-      properties:
-        items:
-          type: array
-          maxItems: 20
-          items:
-            allOf:
-              - {$ref: '#/components/schemas/SavedSearch'}
-              - type: object
-                required: [createdAt]
-                properties:
-                  createdAt: {type: string, format: date-time}
     CreatePurchase:
       type: object
       additionalProperties: false

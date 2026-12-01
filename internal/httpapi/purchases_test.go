@@ -62,7 +62,7 @@ func purchaseRequest(t *testing.T, h http.Handler, method, url, body string, coo
 func TestPurchaseCookieAndQuote(t *testing.T) {
 	s := new(purchaseStub)
 	mux := http.NewServeMux()
-	registerPurchases(mux, s, false)
+	registerPurchases(mux, s, false, nil)
 	list := purchaseRequest(t, mux, "GET", "https://example.test"+purchasePath, "", nil)
 	cookies := list.Result().Cookies()
 	if list.Code != 200 || strings.TrimSpace(list.Body.String()) != `{"items":[]}` || len(cookies) != 1 {
@@ -101,7 +101,7 @@ func TestPurchaseCookieAndQuote(t *testing.T) {
 
 func TestPurchaseRequestsRejectInvalidInput(t *testing.T) {
 	mux := http.NewServeMux()
-	registerPurchases(mux, nil, false) // Invalid requests must never access the store.
+	registerPurchases(mux, nil, false, nil) // Invalid requests must never access the store.
 	cookie := &http.Cookie{Name: ownerCookie, Value: base64.RawURLEncoding.EncodeToString(make([]byte, 32))}
 	const candidate = purchasePath + "/12345678-1234-4234-8123-123456789abc/candidates/sample"
 	for _, tc := range []struct {
@@ -144,7 +144,7 @@ func TestPurchaseRequestsRejectInvalidInput(t *testing.T) {
 func TestCandidateConflictAndOrigin(t *testing.T) {
 	s := new(purchaseStub)
 	mux := http.NewServeMux()
-	registerPurchases(mux, s, false)
+	registerPurchases(mux, s, false, nil)
 	const detail = purchasePath + "/12345678-1234-4234-8123-123456789abc"
 	const candidate = detail + "/candidates/sample"
 	const patch = `{"version":2,"status":"awaiting_quote","note":""}`
@@ -170,5 +170,15 @@ func TestCandidateConflictAndOrigin(t *testing.T) {
 	if w.Code != 409 || s.patch.Version != 2 || s.patch.Status == nil || *s.patch.Status != "awaiting_quote" ||
 		s.patch.Note == nil || *s.patch.Note != "" {
 		t.Fatalf("conflicting edit: %+v, response %d", s.patch, w.Code)
+	}
+}
+
+func TestGuestCookieBehindTLSProxy(t *testing.T) {
+	mux := http.NewServeMux()
+	registerPurchases(mux, new(purchaseStub), true, nil)
+	w := purchaseRequest(t, mux, "GET", "http://example.test"+purchasePath, "", nil)
+	cookies := w.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != ownerCookie || !cookies[0].Secure || !cookies[0].HttpOnly {
+		t.Fatalf("guest cookie lacks reverse-proxy protection")
 	}
 }

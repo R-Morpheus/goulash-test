@@ -36,6 +36,9 @@ var demoCatalogSchema string
 //go:embed migrations/006_buyer_accounts.sql
 var buyerSchema string
 
+//go:embed migrations/007_browser_purchases.sql
+var browserPurchaseSchema string
+
 func (s Store) Migrate(ctx context.Context) error {
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		// The importer and HTTP server can start at the same time.
@@ -48,7 +51,7 @@ func (s Store) Migrate(ctx context.Context) error {
 		for _, migration := range []struct {
 			version int
 			sql     string
-		}{{1, initialSchema}, {2, offerTermsSchema}, {3, purchaseSchema}, {4, candidateRevisionSchema}, {5, demoCatalogSchema}, {6, buyerSchema}} {
+		}{{1, initialSchema}, {2, offerTermsSchema}, {3, purchaseSchema}, {4, candidateRevisionSchema}, {5, demoCatalogSchema}, {6, buyerSchema}, {7, browserPurchaseSchema}} {
 			var applied bool
 			if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM catalog_migrations WHERE version = $1)", migration.version).Scan(&applied); err != nil {
 				return err

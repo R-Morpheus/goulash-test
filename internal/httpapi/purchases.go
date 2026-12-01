@@ -37,7 +37,7 @@ type purchaseAPI struct {
 	secureCookies bool
 }
 
-func registerPurchases(mux *http.ServeMux, store purchaseStore, secureCookies bool) {
+func registerPurchases(mux *http.ServeMux, store purchaseStore, secureCookies bool, legacy legacyPurchaseStore) {
 	api := purchaseAPI{store: store, secureCookies: secureCookies}
 	routes := http.NewServeMux()
 	routes.HandleFunc("GET "+purchasePath, api.list)
@@ -49,7 +49,19 @@ func registerPurchases(mux *http.ServeMux, store purchaseStore, secureCookies bo
 	routes.HandleFunc("PUT "+candidatePath, api.putCandidate)
 	routes.HandleFunc("PATCH "+candidatePath, api.updateCandidate)
 	routes.HandleFunc("DELETE "+candidatePath, api.deleteCandidate)
-	handler := privateChanges(routes)
+	var next http.Handler = routes
+	if legacy != nil {
+		next = recoverBrowserPurchases(next, legacy, secureCookies)
+	}
+	csrf := http.NewCrossOriginProtection()
+	csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusForbidden, "cross-origin change forbidden")
+	}))
+	protected := csrf.Handler(next)
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "private, no-store")
+		protected.ServeHTTP(w, r)
+	})
 	mux.Handle(purchasePath, handler)
 	mux.Handle(purchasePath+"/", handler)
 }
@@ -73,8 +85,8 @@ func guestOwner(token []byte) string {
 }
 
 func (api purchaseAPI) purchaseOwner(w http.ResponseWriter, r *http.Request, create bool) string {
-	if b := requestBuyer(r); b.ID != "" {
-		return catalog.BuyerOwner(b.ID)
+	if owner, ok := r.Context().Value(recoveredOwnerKey{}).(string); ok {
+		return owner
 	}
 	token := readGuestToken(r)
 	if len(token) != 32 {
@@ -84,13 +96,14 @@ func (api purchaseAPI) purchaseOwner(w http.ResponseWriter, r *http.Request, cre
 		}
 		token = make([]byte, 32)
 		rand.Read(token)
-		http.SetCookie(w, &http.Cookie{
-			Name: ownerCookie, Value: base64.RawURLEncoding.EncodeToString(token),
-			Path: purchasePath, MaxAge: 180 * 24 * 60 * 60, HttpOnly: true,
-			Secure: r.TLS != nil || api.secureCookies, SameSite: http.SameSiteLaxMode,
-		})
+		setGuestCookie(w, r, token, api.secureCookies)
 	}
 	return guestOwner(token)
+}
+
+func setGuestCookie(w http.ResponseWriter, r *http.Request, token []byte, secure bool) {
+	http.SetCookie(w, &http.Cookie{Name: ownerCookie, Value: base64.RawURLEncoding.EncodeToString(token),
+		Path: purchasePath, MaxAge: 180 * 24 * 60 * 60, HttpOnly: true, Secure: r.TLS != nil || secure, SameSite: http.SameSiteLaxMode})
 }
 
 func (api purchaseAPI) list(w http.ResponseWriter, r *http.Request) {

@@ -79,15 +79,9 @@ func run(ctx context.Context, args []string) error {
 		return importSources(ctx, sources, store.Import)
 	}
 
-	keyCtx, cancelKey := context.WithTimeout(ctx, 10*time.Second)
-	signingKey, err := store.SigningKey(keyCtx)
-	cancelKey()
-	if err != nil {
-		return fmt.Errorf("load session signing key: %w", err)
-	}
 	server := &http.Server{
 		Addr:              ":" + port,
-		Handler:           httpapi.New(store, signingKey, os.Getenv("GOULASH_SECURE_COOKIES") == "true"),
+		Handler:           httpapi.New(store, os.Getenv("GOULASH_SECURE_COOKIES") == "true"),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      20 * time.Second,

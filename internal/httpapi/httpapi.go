@@ -28,13 +28,16 @@ var spec []byte
 //go:embed docs.html
 var docs []byte
 
-func New(store *catalog.Store, signingKey []byte, secureCookies bool) http.Handler {
+func New(store *catalog.Store, secureCookies bool) http.Handler {
 	mux := http.NewServeMux()
 	webDir := os.Getenv("GOULASH_WEB_DIR")
 	if webDir == "" {
 		webDir = "web/dist"
 	}
-	mux.Handle("GET /", http.FileServer(http.Dir(webDir)))
+	static := http.NewServeMux()
+	static.Handle("GET /", http.FileServer(http.Dir(webDir)))
+	mux.Handle("/", static)
+	mux.Handle("/api/", http.NotFoundHandler())
 	mux.HandleFunc("GET /docs/{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(docs)
@@ -94,14 +97,8 @@ func New(store *catalog.Store, signingKey []byte, secureCookies bool) http.Handl
 		}
 		writeJSON(w, http.StatusOK, supplier)
 	})
-	root := http.NewServeMux()
-	root.Handle("/", mux)
-	purchases := http.NewServeMux()
-	registerPurchases(purchases, store, secureCookies)
-	accounts := accountAPI{store: store, key: signingKey, secureCookies: secureCookies,
-		throttle: credentialThrottle{peers: make(map[string]attemptWindow), hashing: make(chan struct{}, 4)}}
-	accounts.routes(root, purchases)
-	return root
+	registerPurchases(mux, store, secureCookies, store)
+	return mux
 }
 
 type searchOptions struct {
