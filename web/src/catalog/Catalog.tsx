@@ -160,7 +160,6 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
           <div className="results-heading"><h2 id="results-title">Предложения</h2>
             {result && !result.failed && <span className="result-count" aria-label={`Показано: ${entries.length}`}>{entries.length}{result.nextOffset ? '+' : ''}</span>}
           </div>
-          <div className="results-actions">
           <div className="catalog-view" role="group" aria-label="Вид предложений">
             <button type="button" aria-label="Карточки" title="Карточки" aria-pressed={view === 'grid'} onClick={() => changeView('grid')}>
               <LayoutGrid size={17} aria-hidden />
@@ -169,14 +168,16 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
               <List size={18} aria-hidden />
             </button>
           </div>
-          {selected.length === 0 && distinctOffers.length >= 10 && <button className="details-button" type="button" onClick={() => {
-            setSelected(distinctOffers.slice(0, 10).map(item => item.offer.id));
-            setComparing(true);
-          }}>Сравнить 10 поставщиков</button>}
-          <button type="button" className="compare-button" disabled={selected.length < 2}
-            onClick={() => setComparing(true)} title={selected.length < 2 ? 'Отметьте от двух до десяти поставщиков' : undefined}>
-            <Columns3 size={17} aria-hidden="true" />Сравнить{selected.length > 0 && ` (${selected.length})`}
-          </button></div>
+          <div className="results-actions">
+            {selected.length === 0 && distinctOffers.length >= 10 && <button className="details-button quick-compare" type="button" onClick={() => {
+              setSelected(distinctOffers.slice(0, 10).map(item => item.offer.id));
+              setComparing(true);
+            }}><Columns3 size={17} aria-hidden />Сравнить 10 поставщиков</button>}
+            <button type="button" className="compare-button" disabled={selected.length < 2}
+              onClick={() => setComparing(true)} title={selected.length < 2 ? 'Отметьте от двух до десяти поставщиков' : undefined}>
+              <Columns3 size={17} aria-hidden="true" />Сравнить{selected.length > 0 && ` (${selected.length})`}
+            </button>
+          </div>
         </div>
         <span className="sr-only" role="status">{!result ? 'Идёт поиск' : result.failed ? 'Ошибка загрузки' : `Показано предложений: ${entries.length}`}</span>
         {!result ? (

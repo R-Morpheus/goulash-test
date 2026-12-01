@@ -6,7 +6,7 @@ const targets = [
   '.volume-field .field-control',
   '.unit-field [role="combobox"]',
   '.search-submit',
-  '.results-toolbar .compare-button',
+  '.results-actions',
 ];
 
 function launcher(page: Page) {
