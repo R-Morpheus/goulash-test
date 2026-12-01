@@ -3,44 +3,18 @@ package catalog
 import (
 	"context"
 	"errors"
-	"fmt"
-	"os"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
+
+	"goulash-test/internal/testutil/testpostgres"
 )
 
 func testStore(t *testing.T) (context.Context, Store) {
 	t.Helper()
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("set TEST_DATABASE_URL to run the PostgreSQL integration test")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	t.Cleanup(cancel)
-	config, err := pgxpool.ParseConfig(dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	admin, err := pgx.Connect(ctx, dsn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { admin.Close(context.Background()) })
-	schema := fmt.Sprintf("catalog_test_%d", time.Now().UnixNano())
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { admin.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE") })
-	config.ConnConfig.RuntimeParams["search_path"] = schema
-	pool, err := pgxpool.NewWithConfig(ctx, config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(pool.Close)
+	ctx, pool := testpostgres.New(t)
 	return ctx, Store{Pool: pool}
 }
 
@@ -168,5 +142,29 @@ func TestUpgradeAndSupplierTerms(t *testing.T) {
 		current.QuoteRestriction != secondOffer.QuoteRestriction || current.QuoteOnRequestFrom != secondOffer.QuoteOnRequestFrom ||
 		!slices.Equal(current.TermsURLs, secondOffer.TermsURLs) {
 		t.Fatalf("lost imported order terms: %+v", current)
+	}
+}
+
+func TestMigrationFailureCanBeRetried(t *testing.T) {
+	ctx, s := testStore(t)
+	// A leftover table from an interrupted manual deployment blocks migration 3.
+	if _, err := s.Pool.Exec(ctx, `CREATE TABLE purchase_candidates (old_id int)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Migrate(ctx); err == nil {
+		t.Fatal("migration unexpectedly succeeded with an occupied table name")
+	}
+	var rolledBack bool
+	if err := s.Pool.QueryRow(ctx, `SELECT to_regclass('offers') IS NULL AND to_regclass('catalog_migrations') IS NULL AND to_regclass('purchase_candidates') IS NOT NULL`).Scan(&rolledBack); err != nil || !rolledBack {
+		t.Fatalf("partial schema after failure: rollback=%t, %v", rolledBack, err)
+	}
+	if _, err := s.Pool.Exec(ctx, `DROP TABLE purchase_candidates`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Migrate(ctx); err != nil {
+		t.Fatalf("cannot retry after resolving table collision: %v", err)
+	}
+	if offer, err := s.GetOffer(ctx, "demo-volna-water"); err != nil || offer.Unit != "l" {
+		t.Fatalf("missing catalog after retry: %+v, %v", offer, err)
 	}
 }

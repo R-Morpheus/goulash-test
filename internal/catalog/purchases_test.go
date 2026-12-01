@@ -189,7 +189,9 @@ func TestConcurrentPurchaseWrites(t *testing.T) {
 		})
 	}
 	group.Wait()
-	if !((errs[0] == nil && errors.Is(errs[1], ErrCandidateConflict)) || (errs[1] == nil && errors.Is(errs[0], ErrCandidateConflict))) {
+	firstWon := errs[0] == nil && errors.Is(errs[1], ErrCandidateConflict)
+	secondWon := errs[1] == nil && errors.Is(errs[0], ErrCandidateConflict)
+	if !firstWon && !secondWon {
 		t.Fatalf("expected one committed edit, one stale edit: %v", errs)
 	}
 	detail, err := s.GetPurchase(ctx, "owner", purchaseID)

@@ -73,6 +73,9 @@ func TestIngermanRejectsAmbiguousChanges(t *testing.T) {
 		{"cocoa", "order@ingershop.ru", "уточнить"},
 		{"b2b", "100 кг", "индивидуально"},
 		{"delivery", "заказы от 50 руб.", "по согласованию"},
+		{"delivery", "заказы от 50", "заказы от 13000"},
+		{"b2b", "Цена из прайса", "Только для розничных покупателей"},
+		{"b2b", "12 тыс", "0 тыс"},
 	} {
 		t.Run(tc.file+"/"+tc.old, func(t *testing.T) {
 			docs := map[string]*goquery.Document{}
@@ -88,5 +91,20 @@ func TestIngermanRejectsAmbiguousChanges(t *testing.T) {
 				t.Fatalf("expected rejection, got data=%+v err=%v", data, err)
 			}
 		})
+	}
+}
+
+func TestIngermanSmallParcelMinimumUsesPublishedPrice(t *testing.T) {
+	product := ingermanFixture(t, "cocoa", "", "")
+	delivery := ingermanFixture(t, "delivery", "заказы от 50 руб.", "заказы от 6 000 руб.")
+	b2b := ingermanFixture(t, "b2b", "", "")
+	data, err := parseIngerman(product, delivery, b2b, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := data.Offers[0]
+	// Six kg at 984 ₽ still falls short of CDEK's 6000 ₽ minimum.
+	if o.Prices[0].MinQuantity != 7 || o.PackQuantity != 5 || !strings.Contains(o.OrderNote, "6000 ₽") {
+		t.Fatalf("wrong shipping threshold or package: %+v", o)
 	}
 }
