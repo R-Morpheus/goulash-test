@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Columns3, FolderOpen, LoaderCircle, Send, Trash2 } from 'lucide-react'
 import { Modal } from '../ui/Modal'
+import { RepeatPurchase } from './RepeatPurchase'
 import { CandidateEditor } from './PurchaseCandidate'
 import { errorText, getPurchase, listPurchases, removeCandidate, removePurchase, type Candidate, type PurchaseDetail } from './purchaseApi'
 import { dispatchLabel, usePurchaseDispatch } from './purchaseDispatch'
@@ -84,6 +85,7 @@ function PurchasePage({ id, onOpen }: { id: string; onOpen: (id: string | null) 
           aria-describedby={data.candidates.length < 2 ? 'compare-minimum' : undefined} onClick={() => setComparing(true)}>
           <Columns3 size={16} aria-hidden />Сравнить поставщиков
         </button>
+        <RepeatPurchase sourceId={id} onOpen={onOpen} />
         <button className="pu-btn pu-danger" onClick={() => confirmDelete('purchase')}><Trash2 size={15} aria-hidden />Удалить закупку</button>
       </div></div>
       {(dispatch.status || dispatch.syncError) && <section className="pu-dispatch" aria-label="Демоотправка закупки">

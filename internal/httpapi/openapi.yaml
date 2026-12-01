@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Goulash · API каталога поставщиков
-  version: 0.8.0
+  version: 0.9.0
   description: |
     Поиск по открытым прайсам и демонстрационному каталогу продуктов. Профили вымышленных компаний помечены profile.demo.
     Начните с GET /api/v1/offers и запроса «какао». Используйте id и supplierId
@@ -204,6 +204,42 @@ paths:
         '403': {$ref: '#/components/responses/ForbiddenOrigin'}
         '404': {$ref: '#/components/responses/NotFound'}
         '500': {$ref: '#/components/responses/InternalError'}
+  /api/v1/purchases/{id}/repeat:
+    parameters:
+      - $ref: '#/components/parameters/PurchaseID'
+    post:
+      operationId: repeatPurchase
+      tags: [Закупки]
+      summary: Создать черновик повторной закупки
+      description: |
+        Копирует параметры партии и сохранённые снимки поставщиков и предложений. У каждого контакта
+        пустая заметка и статус «Новый». Отправка запроса запускается пользователем в новой закупке.
+        Передайте новый клиентский UUID. Повтор того же запроса возвращает ранее созданную копию с сохранением её правок.
+      security: [{visitorCookie: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id]
+              properties:
+                id: {type: string, format: uuid, description: Идентификатор нового черновика.}
+      responses:
+        '201': {$ref: '#/components/responses/RepeatDraft'}
+        '200': {$ref: '#/components/responses/RepeatDraft'}
+        '400': {$ref: '#/components/responses/BadInput'}
+        '403': {$ref: '#/components/responses/ForbiddenOrigin'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Этот UUID уже принадлежит другой операции.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '413': {$ref: '#/components/responses/BodyTooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMedia'}
+        '500': {$ref: '#/components/responses/InternalError'}
   /api/v1/purchases/{id}/dispatch:
     parameters:
       - $ref: '#/components/parameters/PurchaseID'
@@ -399,6 +435,17 @@ components:
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
+    RepeatDraft:
+      description: Адрес и UUID независимого черновика повторной закупки.
+      headers:
+        Location: {schema: {type: string}, description: URL черновика.}
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [id]
+            properties:
+              id: {type: string, format: uuid}
     UnsupportedMedia:
       description: Требуется Content-Type application/json.
       content:

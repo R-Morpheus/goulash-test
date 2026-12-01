@@ -28,6 +28,7 @@ type purchaseStore interface {
 	QueueDispatch(context.Context, string, string, string, string) (*catalog.DispatchJob, error)
 	ListPurchases(context.Context, string) ([]catalog.Purchase, error)
 	GetPurchase(context.Context, string, string) (catalog.PurchaseDetail, error)
+	RepeatPurchase(context.Context, string, string, string) (bool, error)
 	CreatePurchase(context.Context, string, catalog.PurchaseInput) (catalog.PurchaseDetail, error)
 	PutCandidate(context.Context, string, string, string, string) (catalog.Candidate, error)
 	UpdateCandidate(context.Context, string, string, string, catalog.CandidatePatch) (catalog.Candidate, error)
@@ -47,6 +48,7 @@ func registerPurchases(mux *http.ServeMux, store purchaseStore, secureCookies bo
 	routes.HandleFunc("POST "+purchasePath, api.create)
 	routes.HandleFunc("GET "+purchasePath+"/{id}", api.detail)
 	routes.HandleFunc("GET "+purchasePath+"/{id}/comparison", api.comparison)
+	routes.HandleFunc("POST "+purchasePath+"/{id}/repeat", api.repeat)
 	routes.HandleFunc("GET "+purchasePath+"/{id}/dispatch", api.dispatchStatus)
 	routes.HandleFunc("POST "+purchasePath+"/{id}/dispatch", api.dispatch)
 	routes.HandleFunc("DELETE "+purchasePath+"/{id}", api.deletePurchase)
@@ -263,6 +265,40 @@ func (api purchaseAPI) create(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Location", purchasePath+"/"+detail.ID)
 	writePurchase(w, http.StatusCreated, detail)
+}
+
+func (api purchaseAPI) repeat(w http.ResponseWriter, r *http.Request) {
+	owner := api.existingOwner(w, r)
+	if owner == "" {
+		return
+	}
+	var id string
+	if !readFields(w, r, map[string]any{"id": &id}) {
+		return
+	}
+	source := r.PathValue("id")
+	if !validUUID(id) || strings.EqualFold(id, source) {
+		writeError(w, http.StatusBadRequest, "provide a new purchase UUID")
+		return
+	}
+	id = strings.ToLower(id)
+	created, err := api.store.RepeatPurchase(r.Context(), owner, source, id)
+	if errors.Is(err, catalog.ErrRepeatIDConflict) {
+		writeError(w, http.StatusConflict, "id already belongs to a different purchase")
+		return
+	}
+	if err != nil {
+		storeError(w, err)
+		return
+	}
+	w.Header().Set("Location", purchasePath+"/"+id)
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	writeJSON(w, status, struct {
+		ID string `json:"id"`
+	}{id})
 }
 
 func validCatalogID(id string) bool {

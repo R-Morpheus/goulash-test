@@ -96,6 +96,43 @@ func (s Store) CreatePurchase(ctx context.Context, owner string, input PurchaseI
 	return detail, err
 }
 
+var ErrRepeatIDConflict = errors.New("purchase ID already used by another operation")
+
+// Copy the header and candidate snapshots in one statement. Even a concurrent catalog
+// import or candidate edit cannot mix snapshots. Contact state and dispatch start anew.
+func (s Store) RepeatPurchase(ctx context.Context, owner, sourceID, targetID string) (bool, error) {
+	var created bool
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `WITH draft AS (
+			INSERT INTO purchases (owner_key,id,repeat_source_id,name,query,destination,quantity,unit,candidate_revision)
+			SELECT owner_key,$3,id,left(regexp_replace(name, ' · повтор$', ''), 120 - length(' · повтор')) || ' · повтор',
+				query,destination,quantity,unit,1
+			FROM purchases WHERE owner_key=$1 AND id=$2
+			ON CONFLICT (owner_key,id) DO NOTHING RETURNING owner_key,id,repeat_source_id
+		), candidates AS (
+			INSERT INTO purchase_candidates (owner_key,purchase_id,supplier_id,supplier_snapshot,offer_snapshot)
+			SELECT d.owner_key,d.id,c.supplier_id,c.supplier_snapshot,c.offer_snapshot FROM draft d
+			JOIN purchase_candidates c ON c.owner_key=d.owner_key AND c.purchase_id=d.repeat_source_id
+		)
+		SELECT EXISTS (SELECT FROM draft)`, owner, sourceID, targetID).Scan(&created)
+		if err != nil || created {
+			return err
+		}
+		// A fresh statement sees the winner of a concurrent insert with the same target ID.
+		var sameSource bool
+		err = tx.QueryRow(ctx, `SELECT repeat_source_id IS NOT DISTINCT FROM $3::uuid
+			FROM purchases WHERE owner_key=$1 AND id=$2`, owner, targetID, sourceID).Scan(&sameSource)
+		if err != nil {
+			return err
+		}
+		if !sameSource {
+			return ErrRepeatIDConflict
+		}
+		return nil
+	})
+	return created && err == nil, err
+}
+
 // Allocate edit versions within this purchase. A removed and re-added supplier must
 // reject edits made against its former candidate, including edits from another tab.
 const nextRevision = `WITH revision AS (

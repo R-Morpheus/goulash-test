@@ -2,19 +2,10 @@ import { useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, Check } from 'lucide-react'
 import { Modal } from '../ui/Modal'
 import { supplierName, type Entry, type SearchContext } from '../offers/model'
-import { addCandidate, createPurchase, errorText, listPurchases } from './purchaseApi'
+import { addCandidate, clientUUID, createPurchase, errorText, listPurchases } from './purchaseApi'
 import { candidateCount, contextSummary } from './purchaseText'
 import { Loading, useLoad } from './purchaseLoading'
 import './purchases.css'
-
-function clientUUID() {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 15) | 64
-  bytes[8] = (bytes[8] & 63) | 128
-  const hex = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('')
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
-}
 
 export function SavePurchaseDialog({ entry, context, onClose, onOpen }: {
   entry: Entry; context: SearchContext; onClose: () => void; onOpen: (id: string) => void
