@@ -15,8 +15,6 @@ function isPurchaseRoute(hash: string) {
   return hash === '#purchases' || hash.startsWith('#purchases/');
 }
 
-const tourStorageKey = 'goulash.catalog-tour.v1';
-
 export function App() {
   const [selected, setSelected] = useState(0);
   const [compareRequest, setCompareRequest] = useState(0);
@@ -27,11 +25,8 @@ export function App() {
   const inPurchases = isPurchaseRoute(hash);
   const supplierId = hash.startsWith('#supplier/') ? hash.slice('#supplier/'.length) : '';
   const inCatalog = !inPurchases && !supplierId;
-  const [tourRequested, setTourRequested] = useState(() => {
-    try { return localStorage.getItem(tourStorageKey) !== 'seen'; } catch { return true; }
-  });
-  const showTour = inCatalog && tourRequested;
-  const location = useDeliveryLocation(!showTour);
+  const [tourOpener, setTourOpener] = useState<HTMLButtonElement | null>(null);
+  const location = useDeliveryLocation();
   const { city, source, revision } = location.selection;
   const manualRevision = source === 'manual' || source === 'storage' ? revision : 0;
   const [openedCatalog, setOpenedCatalog] = useState(inCatalog);
@@ -47,6 +42,7 @@ export function App() {
       setHash(window.location.hash);
       setRouteCity(new URLSearchParams(window.location.search).get('destination'));
       setSaving(null);
+      setTourOpener(null);
       if (isPurchaseRoute(window.location.hash) || window.location.hash.startsWith('#supplier/')) window.scrollTo(0, 0);
       else setOpenedCatalog(true);
     }
@@ -72,11 +68,6 @@ export function App() {
   function openPurchase(id: string | null) {
     setSaving(null);
     window.location.hash = id ? 'purchases/' + encodeURIComponent(id) : 'purchases';
-  }
-
-  function closeTour() {
-    setTourRequested(false);
-    try { localStorage.setItem(tourStorageKey, 'seen'); } catch { /* The guide stays closed for this visit. */ }
   }
 
   return (
@@ -110,7 +101,7 @@ export function App() {
           <section className="hero" aria-labelledby="page-title">
             <div className="hero-copy">
               <h1 id="page-title">Поиск поставщиков</h1>
-              <button type="button" className="hero-tour-button" aria-haspopup="dialog" onClick={() => setTourRequested(true)}>
+              <button type="button" className="hero-tour-button" aria-haspopup="dialog" onClick={event => setTourOpener(event.currentTarget)}>
                 <CirclePlay size={16} aria-hidden />Обучение
               </button>
             </div>
@@ -123,7 +114,7 @@ export function App() {
         {saving && <SavePurchaseDialog entry={saving.entry} context={saving.context} onClose={() => setSaving(null)} onOpen={openPurchase} />}
       </main>
       <Footer />
-      {showTour && <CatalogTour steps={catalogTourSteps} onClose={closeTour} />}
+      {tourOpener && <CatalogTour steps={catalogTourSteps} opener={tourOpener} onClose={() => setTourOpener(null)} />}
     </>
   );
 }

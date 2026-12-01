@@ -4,7 +4,7 @@ import './catalog-tour.css';
 
 export type TourStep = { target: string; title: string; description: string };
 
-type TourProps = { steps: TourStep[]; onClose: () => void };
+type TourProps = { steps: TourStep[]; opener: HTMLButtonElement; onClose: () => void };
 
 const margin = 12;
 const padding = 5;
@@ -78,7 +78,7 @@ function containTab(event: KeyboardEvent<HTMLDialogElement>) {
   }
 }
 
-export function CatalogTour({ steps, onClose }: TourProps) {
+export function CatalogTour({ steps, opener, onClose }: TourProps) {
   const [available, setAvailable] = useState<TourStep[] | null>(null);
   const [requested, setRequested] = useState(0);
   const index = Math.min(requested, (available?.length ?? 0) - 1);
@@ -100,7 +100,6 @@ export function CatalogTour({ steps, onClose }: TourProps) {
 
   useLayoutEffect(() => {
     const modal = dialog.current!;
-    const opener = document.activeElement;
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     modal.showModal();
@@ -109,15 +108,13 @@ export function CatalogTour({ steps, onClose }: TourProps) {
       document.body.style.overflow = overflow;
       queueMicrotask(() => {
         if (modal.open || document.querySelector('dialog[open]')) return;
-        const fallback = document.querySelector<HTMLElement>('.query-field input');
-        const destination = opener instanceof HTMLElement && opener !== document.body && opener.isConnected ? opener : fallback;
-        if (destination?.getClientRects().length) {
-          keepInView(destination);
-          destination.focus({ preventScroll: true });
+        if (opener.getClientRects().length) {
+          keepInView(opener);
+          opener.focus({ preventScroll: true });
         }
       });
     };
-  }, []);
+  }, [opener]);
 
   useLayoutEffect(() => {
     if (!step || !ring.current || !card.current) return;

@@ -55,7 +55,7 @@ function matchCity({ latitude, longitude, accuracy }: GeolocationCoordinates) {
   return { status: 'outside' as const };
 }
 
-export function useDeliveryLocation(allowAutoDetect = true) {
+export function useDeliveryLocation() {
   const [selection, setSelection] = useState<Selection>(() => ({ city: storedCity(), source: 'initial', revision: 0 }));
   const [status, setStatus] = useState<Status>(lastAttempt);
   const requestId = useRef(0);
@@ -93,14 +93,14 @@ export function useDeliveryLocation(allowAutoDetect = true) {
   }, [accept]);
 
   useEffect(() => {
-    if (!allowAutoDetect || selection.city || status !== 'idle') return;
+    if (selection.city || status !== 'idle') return;
     // Let StrictMode cancel setup before requesting browser permission.
     const initialRequest = requestId.current;
     const timer = window.setTimeout(() => {
       if (requestId.current === initialRequest && !storedCity() && lastAttempt() === 'idle') detect('auto');
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [allowAutoDetect, detect, selection.city, status]);
+  }, [detect, selection.city, status]);
 
   useEffect(() => {
     function sync(event: StorageEvent) {
