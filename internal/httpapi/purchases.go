@@ -223,8 +223,8 @@ func (api purchaseAPI) create(w http.ResponseWriter, r *http.Request) {
 	case !validText(input.Query, 160):
 		writeError(w, http.StatusBadRequest, "query must be at most 160 characters")
 		return
-	case !catalog.SupportsDestination(input.Destination):
-		writeError(w, http.StatusBadRequest, "unsupported destination")
+	case !validText(input.Destination, 160) || !catalog.SupportsDestination(input.Destination):
+		writeError(w, http.StatusBadRequest, "unsupported destination, provide a city ID from the directory, a unique city name or RU")
 		return
 	case (quantity == nil && input.Unit != "") || (quantity != nil && (*quantity < 1 || *quantity > 1_000_000 || !supportedUnit(input.Unit))):
 		writeError(w, http.StatusBadRequest, "provide quantity from 1 to 1000000 together with unit kg, l, pcs or pack-50g")

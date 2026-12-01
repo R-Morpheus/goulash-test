@@ -28,11 +28,40 @@ func TestDemoDelivery(t *testing.T) {
 			result := offerView(offer, catalog.Supplier{Profile: profile}, tc.quantity, tc.unit, tc.destination)
 			d := result.Delivery
 			if d == nil || !d.Estimated || d.FromCity != tc.from || d.ToCity != tc.to ||
-				d.MinDays != tc.minDays || d.MaxDays != tc.maxDays || d.CostKopecks != tc.cost ||
+				d.MinDays != tc.minDays || d.MaxDays != tc.maxDays || d.CostKopecks != tc.cost || d.DistanceKM != nil || d.Basis != "" ||
 				d.TotalWithDeliveryKopecks == nil || *d.TotalWithDeliveryKopecks != tc.quantity*101+tc.cost {
 				t.Fatalf("unexpected estimate: %+v", d)
 			}
 		})
+	}
+}
+
+func TestCityFromDirectoryInSearchPurchaseAndComparison(t *testing.T) {
+	const novosibirsk = "city-8dea00e3-9aab-4d8e-887c-ef2aaa546456"
+	search, err := parseSearch("destination=" + novosibirsk + "&quantity=10&unit=l")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parseSearch("destination=Кировск"); err == nil {
+		t.Fatal("duplicate city name must be selected by ID")
+	}
+	store := new(purchaseStub)
+	mux := http.NewServeMux()
+	registerPurchases(mux, store, false, nil)
+	res := purchaseRequest(t, mux, http.MethodPost, purchasePath, fmt.Sprintf(`{"name":"Вода","quantity":10,"unit":"l","destination":"%s"}`, novosibirsk), nil)
+	if res.Code != http.StatusCreated || store.input.Destination != novosibirsk {
+		t.Fatalf("create purchase: %d %s", res.Code, res.Body)
+	}
+	candidate := savedOffer("water", "l", 2500)
+	candidate.Supplier.Profile = &catalog.SupplierProfile{Demo: true, WarehouseCity: "moscow", DispatchDays: 2}
+	item := offerView(candidate.Offer, candidate.Supplier, search.quantity, search.unit, search.filter.Destination)
+	p := &catalog.PurchaseDetail{Purchase: catalog.Purchase{Quantity: 10, Unit: "l", Destination: store.input.Destination}, Candidates: []catalog.Candidate{candidate}}
+	for _, d := range []*deliveryEstimate{item.Delivery, comparePurchase(p)[0].Offer.Delivery} {
+		if d == nil || !d.Estimated || d.Basis != "distance" || d.DistanceKM == nil || *d.DistanceKM < 2800 || *d.DistanceKM > 2850 ||
+			d.FromCity != "moscow" || d.ToCity != novosibirsk || d.MinDays != 8 || d.MaxDays != 10 ||
+			d.CostKopecks != 30000+125*int64(*d.DistanceKM)+10*800 || d.TotalWithDeliveryKopecks == nil || *d.TotalWithDeliveryKopecks != 25000+d.CostKopecks {
+			t.Fatalf("unexpected estimate for Moscow to Novosibirsk: %+v", d)
+		}
 	}
 }
 

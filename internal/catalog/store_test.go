@@ -69,9 +69,17 @@ func TestSnapshotImport(t *testing.T) {
 	}
 	other := data.Supplier
 	other.ID = "other"
+	other.DeliveryScope = "unknown"
 	offer.ID, offer.SupplierID = "elsewhere", other.ID
 	if err := s.Import(ctx, ImportData{other, []Offer{offer}}); err != nil {
 		t.Fatal(err)
+	}
+	// A directory city enables the same confirmed nationwide delivery filter as the old destinations.
+	for _, destination := range []string{"Новосибирск", "city-8dea00e3-9aab-4d8e-887c-ef2aaa546456"} {
+		found, err := s.SearchWithSuppliers(ctx, Filter{Query: "какао порошок", Category: "Ингредиенты", Destination: destination})
+		if err != nil || len(found) != 1 || found[0].Supplier.ID != data.Supplier.ID {
+			t.Fatalf("confirmed delivery to %s: %+v, %v", destination, found, err)
+		}
 	}
 	offer.ID, offer.SupplierID = "two", data.Supplier.ID
 	data.Offers = []Offer{offer}

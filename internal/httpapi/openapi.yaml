@@ -49,9 +49,10 @@ paths:
         - name: destination
           in: query
           description: |
-            География доставки. Поддерживаются kazan, moscow, saint-petersburg, RU
-            и соответствующие русские названия. По этим направлениям выдача включает поставщиков
-            с подтверждённой доставкой по России.
+            Идентификатор города из справочника или его однозначное русское название.
+            При совпадении названий укажите ID выбранного города. Сохраняются ID kazan, moscow и saint-petersburg.
+            RU или Россия выбирает всю страну. При указанном направлении в выдаче только поставщики
+            с подтверждённой доставкой по России. Пустое значение снимает фильтр.
           schema: {type: string, maxLength: 160}
           example: Казань
         - name: quantity
@@ -392,7 +393,11 @@ components:
         id: {type: string, format: uuid, description: Постоянный ID для безопасного повтора запроса. При пропуске назначается сервером.}
         name: {type: string, minLength: 1, maxLength: 120, example: Какао для кондитерской}
         query: {type: string, maxLength: 160, example: какао}
-        destination: {type: string, description: Направление доставки из поиска., example: Казань}
+        destination:
+          type: string
+          maxLength: 160
+          description: ID города из справочника или его однозначное название. Допустимы также RU, Россия и пустая строка.
+          example: Казань
         quantity: {type: integer, format: int64, minimum: 1, maximum: 1000000, example: 10}
         unit: {type: string, enum: [kg, l, pcs, pack-50g]}
         offerId: {type: string, minLength: 1, maxLength: 160}
@@ -503,12 +508,18 @@ components:
         Оценка для демонстрационного склада, указанного города и совместимой партии.
         База внутри города составляет 300 ₽ (перевозка 1–2 дня), между Москвой и Петербургом 750 ₽ (2–3 дня),
         между Казанью и Москвой 850 ₽ (2–4 дня), между Казанью и Петербургом 1 100 ₽ (3–5 дней).
+        Для остальных междугородних маршрутов база равна 300 ₽ плюс 1,25 ₽ за каждый километр
+        по прямой между центрами городов (расстояние округляется до ближайшего километра).
+        Минимальный срок перевозки равен одному дню плюс один день на каждые начатые 700 км,
+        максимальный срок ещё на два дня больше.
         К базе прибавляются 8 ₽ за кг или литр, 2 ₽ за штуку или 0,40 ₽ за упаковку 50 г.
         Срок включает подготовку на складе (dispatchDays) и перевозку. Расчёт ведётся до города, без привязки к адресу.
         При неизвестном складе, городе или объёме и при несовместимой единице или фасовке поле delivery отсутствует.
       properties:
-        fromCity: {type: string, enum: [kazan, moscow, saint-petersburg]}
-        toCity: {type: string, enum: [kazan, moscow, saint-petersburg]}
+        fromCity: {type: string, description: ID города склада из справочника.}
+        toCity: {type: string, description: ID города доставки из справочника.}
+        basis: {type: string, enum: [distance], description: Присутствует при оценке по расстоянию.}
+        distanceKm: {type: integer, minimum: 0, description: Расстояние по прямой между центрами городов при оценке по расстоянию.}
         costKopecks: {type: integer, format: int64, minimum: 0}
         minDays: {type: integer, minimum: 1}
         maxDays: {type: integer, minimum: 1}
@@ -544,7 +555,7 @@ components:
       required: [demo, warehouseCity, warehouseAddress, dispatchDays, reviews]
       properties:
         demo: {type: boolean, description: Признак вымышленного поставщика и демонстрационных отзывов.}
-        warehouseCity: {type: string, enum: [kazan, moscow, saint-petersburg]}
+        warehouseCity: {type: string, description: ID города склада из справочника.}
         warehouseAddress: {type: string}
         dispatchDays: {type: integer, minimum: 0, description: Срок подготовки на складе в днях.}
         reviews:

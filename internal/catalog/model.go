@@ -4,6 +4,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"goulash-test/internal/geo"
 )
 
 type Review struct {
@@ -70,10 +72,11 @@ type Filter struct {
 
 func SupportsDestination(s string) bool {
 	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "", "казань", "kazan", "москва", "moscow", "санкт-петербург", "saint-petersburg", "россия", "ru":
+	case "", "россия", "ru":
 		return true
 	default:
-		return false
+		_, found := geo.Lookup(s)
+		return found
 	}
 }
 

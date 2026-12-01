@@ -202,8 +202,8 @@ func parseSearch(raw string) (searchOptions, error) {
 	if values.Has("offerUnit") && !supportedUnit(search.filter.Unit) {
 		return search, errors.New("offerUnit must be kg, l, pcs or pack-50g")
 	}
-	if search.filter.Destination != "" && !catalog.SupportsDestination(search.filter.Destination) {
-		return search, errors.New("unsupported destination, select kazan, moscow, saint-petersburg or RU")
+	if !catalog.SupportsDestination(search.filter.Destination) {
+		return search, errors.New("unsupported destination, provide a city ID from the directory, a unique city name or RU")
 	}
 	if values.Has("limit") {
 		limit, err := strconv.Atoi(values.Get("limit"))
