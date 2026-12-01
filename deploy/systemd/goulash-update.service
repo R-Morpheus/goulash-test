@@ -1,0 +1,9 @@
+[Unit]
+Description=Deploy tested Goulash releases
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/goulash/bin/update.sh
+TimeoutStartSec=15min

@@ -35,3 +35,17 @@ jobs:
             web/coverage/
             web/test-results/**/trace.zip
           if-no-files-found: ignore
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v3
+      - name: Publish tested Linux images for the VPS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash deploy/publish.sh

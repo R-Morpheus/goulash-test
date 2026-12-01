@@ -1,0 +1,9 @@
+[Unit]
+Description=Deploy tested Goulash releases on schedule
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=3min
+
+[Install]
+WantedBy=timers.target

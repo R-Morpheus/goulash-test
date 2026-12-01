@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh Goulash supplier prices
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/goulash/bin/import.sh
+TimeoutStartSec=15min

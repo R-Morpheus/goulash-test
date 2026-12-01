@@ -1,0 +1,9 @@
+[Unit]
+Description=Renew the Goulash TLS certificate
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/goulash/bin/certbot.sh
+TimeoutStartSec=15min

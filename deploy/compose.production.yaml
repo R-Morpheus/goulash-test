@@ -1,0 +1,28 @@
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+x-app: &app
+  <<: *service
+  image: ${GOULASH_IMAGE:?select the tested release image}
+  pull_policy: never
+services:
+  db:
+    <<: *service
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a production database password}
+  rabbitmq:
+    <<: *service
+    environment:
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set a production broker password}
+  api:
+    <<: *app
+    environment:
+      GOULASH_SECURE_COOKIES: "true"
+  worker:
+    <<: *app
+    environment:
+      AMQP_URL: amqp://goulash:${RABBITMQ_PASSWORD:?set a production broker password}@rabbitmq:5672/
