@@ -8,7 +8,7 @@ import { cities, cityLabel, ratingLabel, rub, supplierReputation, unitLabel, typ
 import type { PurchaseContext } from './purchaseApi';
 import './supplier.css';
 
-type Props = { id: string; onSave: (entry: Entry, context: PurchaseContext) => void };
+type Props = { id: string; preferredCity: string; onSave: (entry: Entry, context: PurchaseContext) => void };
 
 function ShippingEstimate({ id, offers, initialCity }: { id: string; offers: Offer[]; initialCity: string }) {
   const localCities = cities.filter(city => city.value && city.value !== 'RU');
@@ -70,7 +70,7 @@ function ShippingEstimate({ id, offers, initialCity }: { id: string; offers: Off
   </section>;
 }
 
-export function SupplierPage({ id, onSave }: Props) {
+export function SupplierPage({ id, preferredCity, onSave }: Props) {
   const [data, setData] = useState<{ supplier: Supplier; offers: Offer[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -86,7 +86,8 @@ export function SupplierPage({ id, onSave }: Props) {
   }, [id, attempt]);
 
   const city = new URLSearchParams(window.location.search).get('destination');
-  const initialCity = cities.some(item => item.value && item.value !== 'RU' && item.value === city) ? city! : 'kazan';
+  const localCity = cities.find(item => item.value && item.value !== 'RU' && item.value === city)?.value;
+  const initialCity = localCity || preferredCity || 'kazan';
   if (!data) return <section className="catalog-state"><a href="#catalog">В каталог</a>{failed
     ? <><h1>Профиль поставщика недоступен</h1><button onClick={() => setAttempt(n => n + 1)}>Повторить загрузку</button></>
     : <p role="status">Загружаем профиль поставщика…</p>}</section>;
@@ -119,8 +120,8 @@ export function SupplierPage({ id, onSave }: Props) {
         <div><strong>{review.author}</strong><span aria-label={review.rating + ' из 5'}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span></div>
         <p>{review.text}</p></li>)}</ul> : <p className="pu-muted">Пока нет отзывов о поставщике.</p>}
     </section></div>
-    {profile?.demo && offers.length > 0 && <ShippingEstimate id={id} offers={offers} initialCity={initialCity} />}
+    {profile?.demo && offers.length > 0 && <ShippingEstimate key={initialCity} id={id} offers={offers} initialCity={initialCity} />}
     {detail && <OfferDialog entry={{ supplier, offer: detail }} onClose={() => setDetail(null)}
-      onSave={() => { setDetail(null); onSave({ supplier, offer: detail }, { query: detail.name, destination: '' }); }} />}
+      onSave={() => { setDetail(null); onSave({ supplier, offer: detail }, { query: detail.name, destination: localCity || preferredCity }); }} />}
   </div>;
 }

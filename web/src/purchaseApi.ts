@@ -43,16 +43,24 @@ async function request<T>(path: string, method = 'GET', body?: unknown): Promise
 // Share the first in-flight request so simultaneous mounts use one anonymous session.
 let pendingList: Promise<PurchaseSummary[]> | undefined
 let initialized = false
+export function resetPurchaseSession() {
+  pendingList = undefined
+  initialized = false
+}
 const readList = () => request<{ items: PurchaseSummary[] }>(root)
 export function listPurchases() {
-  pendingList ??= (async () => {
+  if (pendingList) return pendingList
+  const active = (async () => {
     const data = !initialized && navigator.locks
       ? await navigator.locks.request('goulash-purchase-session', readList)
       : await readList()
-    initialized = true
     return data.items
-  })().finally(() => { pendingList = undefined })
-  return pendingList
+  })()
+  pendingList = active
+  return active.then(items => {
+    if (pendingList === active) initialized = true
+    return items
+  }).finally(() => { if (pendingList === active) pendingList = undefined })
 }
 
 export const getPurchase = (id: string) => request<PurchaseDetail>(purchaseURL(id))

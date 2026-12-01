@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { BookmarkPlus, CalendarDays, Check, Columns3, ExternalLink, LoaderCircle, MapPin, RotateCcw, Search, SearchX, Truck } from 'lucide-react';
 import { searchCatalog } from './api';
+import { saveHistory, type HistoryItem } from './accountApi';
 import { CompareDialog, OfferDialog } from './Dialogs';
 import { cities, cityLabel, formatDate, rub, supplierName, unitLabel, units } from './types';
 import type { Entry, Unit } from './types';
@@ -29,15 +30,18 @@ const examples: { label: string; filters: Filters }[] = [
   { label: 'Все продукты', filters: allProducts },
 ];
 
-function readFilters(): Filters {
+function readFilters(preferredCity: string): Filters {
   const params = new URLSearchParams(window.location.search);
-  if (!['q', 'destination', 'quantity', 'unit', 'offerUnit', 'category'].some(key => params.has(key))) return initial;
+  if (!['q', 'destination', 'quantity', 'unit', 'offerUnit', 'category'].some(key => params.has(key))) {
+    return { ...initial, destination: preferredCity || initial.destination };
+  }
   const place = (params.get('destination') ?? '').toLocaleLowerCase('ru');
   const destination = cities.find(city => city.value.toLowerCase() === place || city.label.toLocaleLowerCase('ru') === place);
   const quantity = params.get('quantity') ?? '';
+  const hasCriteria = ['q', 'quantity', 'unit', 'offerUnit', 'category'].some(key => params.get(key)?.trim());
   return {
     q: (params.get('q') ?? '').slice(0, 160),
-    destination: destination?.value ?? '',
+    destination: !params.has('destination') && hasCriteria ? preferredCity : destination?.value ?? '',
     quantity: /^\d+$/.test(quantity) && Number(quantity) >= 1 && Number(quantity) <= 1_000_000 ? String(Number(quantity)) : '',
     unit: units.find(item => item.value === (params.get('offerUnit') ?? params.get('unit')))?.value ?? (quantity ? 'kg' : ''),
     category: params.get('category') === 'bakery-ingredients' ? 'bakery-ingredients' : '',
@@ -47,7 +51,8 @@ function readFilters(): Filters {
 function queryString(filters: Filters) {
   // Keep q even when blank so a shared full-catalog URL differs from the opening example.
   const params = new URLSearchParams({ q: filters.q.trim() });
-  if (filters.destination) params.set('destination', filters.destination);
+  // An explicit choice of all destinations survives a reload even for a buyer with a home city.
+  if (filters.destination || filters.q || filters.quantity || filters.unit || filters.category) params.set('destination', filters.destination);
   if (filters.category) params.set('category', filters.category);
   if (filters.unit) params.set('offerUnit', filters.unit);
   if (filters.quantity && filters.unit) {
@@ -55,6 +60,12 @@ function queryString(filters: Filters) {
     params.set('unit', filters.unit);
   }
   return params.toString();
+}
+
+export function historyQuery(item: HistoryItem) {
+  const unit = units.find(option => option.value === (item.offerUnit || item.unit));
+  return queryString({ q: item.query, destination: item.destination, quantity: item.quantity ? String(item.quantity) : '',
+    unit: unit?.value ?? '', category: item.category ?? '' });
 }
 
 function OfferCard({ entry, checked, limitReached, onToggle, onDetails, onSave }: {
@@ -117,23 +128,25 @@ function OfferCard({ entry, checked, limitReached, onToggle, onDetails, onSave }
   );
 }
 
-type Props = { onSelectionCountChange: (count: number) => void; compareRequest: number; onSave: (entry: Entry, context: PurchaseContext) => void };
+type Props = { preferredCity: string; rememberSearch: boolean; onSelectionCountChange: (count: number) => void; compareRequest: number; onSave: (entry: Entry, context: PurchaseContext) => void };
 type Loaded = { key: string; entries: Entry[]; failed?: boolean };
 
-export default function Catalog({ onSelectionCountChange, compareRequest, onSave }: Props) {
-  const [applied, setApplied] = useState(readFilters);
+export default function Catalog({ preferredCity, rememberSearch, onSelectionCountChange, compareRequest, onSave }: Props) {
+  const [applied, setApplied] = useState(() => readFilters(preferredCity));
   const [draft, setDraft] = useState(applied);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [detail, setDetail] = useState<Entry | null>(null);
   const [comparing, setComparing] = useState(false);
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const lastSearch = useRef(0);
   const previousRequest = useRef(compareRequest);
   const query = queryString(applied);
 
   useEffect(() => {
     function restore() {
-      const restored = readFilters();
+      const restored = readFilters(preferredCity);
       if (queryString(restored) === query) return;
       setDraft(restored);
       setApplied(restored);
@@ -143,7 +156,7 @@ export default function Catalog({ onSelectionCountChange, compareRequest, onSave
     }
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
-  }, [query]);
+  }, [query, preferredCity]);
 
   useEffect(() => {
     const request = new AbortController();
@@ -164,6 +177,13 @@ export default function Catalog({ onSelectionCountChange, compareRequest, onSave
 
   function apply(next: Filters, reset = false) {
     const filters = { ...next, q: next.q.trim(), quantity: next.quantity ? String(Number(next.quantity)) : '' };
+    const searchNumber = ++lastSearch.current;
+    setHistoryFailed(false);
+    if (rememberSearch && !reset && Object.values(filters).some(Boolean)) {
+      void saveHistory({ query: filters.q, destination: filters.destination, quantity: Number(filters.quantity),
+        unit: filters.quantity ? filters.unit : '', offerUnit: filters.unit, ...(filters.category && { category: filters.category }) })
+        .catch(() => { if (lastSearch.current === searchNumber) setHistoryFailed(true); });
+    }
     const nextQuery = queryString(filters);
     if (nextQuery !== query || reset) {
       const url = new URL(window.location.href);
@@ -239,9 +259,14 @@ export default function Catalog({ onSelectionCountChange, compareRequest, onSave
         </form>
         <div className="presets" role="group" aria-label="Примеры закупок">
           <span className="presets-label">Быстрый поиск</span>
-          {examples.map(example => <button key={example.label} type="button" className="preset-button"
-            aria-pressed={query === queryString(example.filters)} onClick={() => apply(example.filters)}>{example.label}</button>)}
+          {examples.map(example => {
+            const filters = preferredCity && example.filters.destination
+              ? { ...example.filters, destination: preferredCity } : example.filters;
+            return <button key={example.label} type="button" className="preset-button"
+              aria-pressed={query === queryString(filters)} onClick={() => apply(filters)}>{example.label}</button>;
+          })}
         </div>
+        {historyFailed && <p role="status">Историю поиска сохранить не удалось. Выдача доступна.</p>}
       </section>
       <section className="results-section" aria-labelledby="results-title" aria-busy={!result}>
         <div className="results-toolbar">
