@@ -6,6 +6,7 @@ import { catalogTourSteps } from '../catalog/catalogTourSteps';
 import { DeliveryLocation } from '../location/DeliveryLocation';
 import { useDeliveryLocation } from '../location/location';
 import { Footer } from './Footer';
+import { ThemeToggle } from './ThemeToggle';
 import { SupplierPage } from '../suppliers/SupplierPage';
 import { Purchases } from '../purchases/Purchases';
 import { SavePurchaseDialog } from '../purchases/SavePurchaseDialog';
@@ -93,7 +94,10 @@ export function App() {
               <ChartNoAxesColumn size={17} aria-hidden />Сравнение{selected > 0 && <span className="nav-count">{selected}</span>}
             </button>}
           </nav>
-          <DeliveryLocation location={location} />
+          <div className="header-preferences">
+            <ThemeToggle />
+            <DeliveryLocation location={location} />
+          </div>
         </div>
       </header>
       <main id="workspace" className="page-width workspace" tabIndex={-1}>
