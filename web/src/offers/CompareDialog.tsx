@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeftRight } from 'lucide-react'
+import { ArrowLeftRight, X } from 'lucide-react'
 import { rub, supplierName, type Entry } from './model'
 import { SelectMenu } from '../ui/SelectMenu'
 import { Modal } from '../ui/Modal'
@@ -15,6 +15,7 @@ type ComparisonProps = {
   alternatives?: Entry[]
   onReplace?: (oldOfferId: string, newEntry: Entry) => void
   onAdd?: (newEntry: Entry) => void
+  onRemove?: (offerId: string) => void
   savedOfferIds?: Set<string>
   alternativesMessage?: ReactNode
   subtitle?: string
@@ -28,10 +29,11 @@ export function CompareDialog({ onClose, subtitle, children, ...table }: Compari
   </Modal>
 }
 
-function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, savedOfferIds, alternativesMessage, onClose }: ComparisonProps) {
+function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, onRemove, savedOfferIds, alternativesMessage, onClose }: ComparisonProps) {
   const [differencesOnly, setDifferencesOnly] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
   const swapButtons = useRef<(HTMLButtonElement | null)[]>([])
+  const removeButtons = useRef<(HTMLButtonElement | null)[]>([])
   const selector = useRef<HTMLDivElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const adding = editing === entries.length
@@ -55,6 +57,13 @@ function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, savedOf
     if (position !== null) requestAnimationFrame(() => (swapButtons.current[position] ?? addButton.current)?.focus({ preventScroll: true }))
   }
 
+  function removeColumn(index: number) {
+    setEditing(null)
+    onRemove?.(entries[index].offer.id)
+    const nextIndex = Math.min(index, entries.length - 2)
+    requestAnimationFrame(() => (removeButtons.current[nextIndex] ?? addButton.current)?.focus())
+  }
+
   type Row = Term & { render?: (entry: Entry) => ReactNode }
   const rows: Row[] = [
     { label: 'Сумма без доставки', value: ({ offer }) => [total(offer), offer.quoteReason].filter(Boolean).join('\n') },
@@ -65,17 +74,19 @@ function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, savedOf
     { label: 'Почта', value: entry => entry.supplier?.contactEmail ?? '', render: entry => <Contact entry={entry} /> },
     ...terms,
   ]
-  const visible = rows.filter(row => !differencesOnly || different(entries.map(row.value)))
-  const showSources = !differencesOnly || different(entries.map(e => Array.from(sources(e).keys()).join('\n')))
+  const filterDifferences = differencesOnly && entries.length >= 2
+  const visible = rows.filter(row => !filterDifferences || different(entries.map(row.value)))
+  const showSources = !filterDifferences || different(entries.map(e => Array.from(sources(e).keys()).join('\n')))
   return (
     <>
       <div className="om-toolbar">
-        <span className="om-count">Поставщиков в сравнении · {entries.length} из 10</span>
+        <span className="om-count" aria-live="polite">Поставщиков в сравнении · {entries.length} из 10</span>
         {onAdd && entries.length < 10 && (available.length > 0 || alternativesMessage) && <button type="button" ref={addButton}
           className="om-swap" aria-expanded={adding} onClick={() => setEditing(adding ? null : entries.length)}>Добавить поставщика</button>}
-        <label><input type="checkbox" checked={differencesOnly} onChange={event => setDifferencesOnly(event.target.checked)} />Только различия</label>
+        <label><input type="checkbox" disabled={entries.length < 2} checked={filterDifferences} onChange={event => setDifferencesOnly(event.target.checked)} />Только различия</label>
       </div>
-      {minTotal === null && <p className="om-price-hint">Для расчёта разницы нужны цены как минимум двух поставщиков на объём этой закупки.</p>}
+      {entries.length === 1 && <p className="om-price-hint">Добавьте второго поставщика, чтобы сравнить условия.</p>}
+      {entries.length >= 2 && minTotal === null && <p className="om-price-hint">Для расчёта разницы нужны цены как минимум двух поставщиков на объём этой закупки.</p>}
       {editing !== null && (entries[editing] || adding) && <div ref={selector} className="om-swap-panel">
         <div><strong>{adding ? 'Добавить поставщика в сравнение' : 'Заменить «' + supplierName(entries[editing]) + '»'}</strong>
           <button type="button" className="om-swap-cancel" onClick={finishSwap}>Отмена</button></div>
@@ -93,13 +104,21 @@ function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, savedOf
         {alternativesMessage}
         {!available.length && !alternativesMessage && <p>Других поставщиков для замены нет.</p>}
       </div>}
-      <div className="om-table-scroll" role="region" aria-label="Таблица сравнения" tabIndex={0}>
+      {entries.length === 0 ? <div className="om-comparison-empty">
+        <h3>Сравнение пусто</h3>
+        <p>Выберите предложение через «Добавить поставщика».</p>
+      </div> : <div className="om-table-scroll" role="region" aria-label="Таблица сравнения" tabIndex={0}>
         <table className="om-table" style={{ minWidth: 170 + entries.length * 205 }}>
           <thead><tr>
             <th scope="col">Условия</th>
             {entries.map((entry, index) => <th scope="col" key={entry.offer.id}>
               {entry.supplier?.profile?.demo && <span className="om-demo-tag">Демо</span>}
-              <strong><a className="om-name-link" href={'#supplier/' + encodeURIComponent(entry.offer.supplierId)} onClick={onClose}>{supplierName(entry)}</a></strong>
+              <div className="om-column-title"><strong><a className="om-name-link" href={'#supplier/' + encodeURIComponent(entry.offer.supplierId)} onClick={onClose}>{supplierName(entry)}</a></strong>
+                {onRemove && <button type="button" className="om-remove" title="Убрать из сравнения"
+                  aria-label={'Убрать из сравнения: ' + supplierName(entry)}
+                  ref={button => { removeButtons.current[index] = button }}
+                  onClick={() => removeColumn(index)}><X size={16} aria-hidden /></button>}
+              </div>
               <small>{entry.offer.name}</small>
               {savedOfferIds && <small className="om-origin">{savedOfferIds.has(entry.offer.id) ? 'Сохранено в закупке' : 'Текущий каталог'}</small>}
               {onReplace && (available.length > 0 || alternativesMessage) && <button type="button" className="om-swap"
@@ -117,7 +136,7 @@ function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, savedOf
             {!visible.length && !showSources && <tr><td colSpan={entries.length + 1}>У выбранных предложений совпадают все условия.</td></tr>}
           </tbody>
         </table>
-      </div>
+      </div>}
     </>
   )
 }

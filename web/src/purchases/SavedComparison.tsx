@@ -45,6 +45,7 @@ export function SavedComparison({ purchase, onClose }: { purchase: PurchaseDetai
     savedOfferIds={new Set(saved.map(entry => entry.offer.id))}
     onReplace={(oldId, next) => setPicked(ids.map(id => id === oldId ? next.offer.id : id))}
     onAdd={next => setPicked([...ids, next.offer.id])}
+    onRemove={offerId => setPicked(ids.filter(id => id !== offerId))}
     alternativesMessage={catalogError
       ? <div className="om-alt-status"><span>Другие предложения каталога временно недоступны.</span>
           <button type="button" className="om-swap" onClick={() => setCatalogAttempt(n => n + 1)}>Повторить поиск</button></div>

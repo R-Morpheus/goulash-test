@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Check, Columns3, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react';
+import { Check, Columns3, LayoutGrid, List, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react';
 import { useCatalogResults } from './useCatalogResults';
 import { rememberSearch } from './recentSearches';
 import { CompareDialog } from '../offers/CompareDialog';
@@ -10,11 +10,20 @@ import { SelectMenu } from '../ui/SelectMenu';
 import { allProducts, examples, queryString, readFilters, type Filters } from './filters';
 import { OfferCard } from './OfferCard';
 
+type CatalogView = 'grid' | 'list';
+const viewKey = 'goulash.catalog-view';
+
+function savedView(): CatalogView {
+  try { return localStorage.getItem(viewKey) === 'list' ? 'list' : 'grid'; }
+  catch { return 'grid'; }
+}
+
 type Props = { preferredCity: string; cityChange: number; onSelectionCountChange: (count: number) => void; compareRequest: number; onSave: (entry: Entry, context: SearchContext) => void };
 export default function Catalog({ preferredCity, cityChange, onSelectionCountChange, compareRequest, onSave }: Props) {
   const [applied, setApplied] = useState(readFilters);
   const [draft, setDraft] = useState(applied);
   const [selected, setSelected] = useState<string[]>([]);
+  const [view, setView] = useState(savedView);
   const [detailId, setDetailId] = useState('');
   const [comparing, setComparing] = useState(false);
   const lastCityChange = useRef(cityChange);
@@ -95,6 +104,11 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
     return true;
   });
 
+  function changeView(next: CatalogView) {
+    setView(next);
+    try { localStorage.setItem(viewKey, next); } catch { /* The view still applies to this page. */ }
+  }
+
   function toggle(entry: Entry) {
     setSelected(current => {
       if (current.includes(entry.offer.id)) return current.filter(id => id !== entry.offer.id);
@@ -147,6 +161,14 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
             {result && !result.failed && <span className="result-count" aria-label={`Показано: ${entries.length}`}>{entries.length}{result.nextOffset ? '+' : ''}</span>}
           </div>
           <div className="results-actions">
+          <div className="catalog-view" role="group" aria-label="Вид предложений">
+            <button type="button" aria-label="Карточки" title="Карточки" aria-pressed={view === 'grid'} onClick={() => changeView('grid')}>
+              <LayoutGrid size={17} aria-hidden />
+            </button>
+            <button type="button" aria-label="Список" title="Компактный список" aria-pressed={view === 'list'} onClick={() => changeView('list')}>
+              <List size={18} aria-hidden />
+            </button>
+          </div>
           {selected.length === 0 && distinctOffers.length >= 10 && <button className="details-button" type="button" onClick={() => {
             setSelected(distinctOffers.slice(0, 10).map(item => item.offer.id));
             setComparing(true);
@@ -163,7 +185,7 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
           <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Не удалось загрузить каталог</h3>
             <button type="button" className="details-button" onClick={retry}>Повторить поиск</button></div>
         ) : entries.length ? (
-          <div className="offers-grid">{entries.map(entry =>
+          <div className="offers-grid" data-view={view}>{entries.map(entry =>
             <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} limitReached={selected.length >= 10 && !compared.some(item => item.offer.supplierId === entry.offer.supplierId)}
               onToggle={() => toggle(entry)} onDetails={() => setDetailId(entry.offer.id)} onSave={() => save(entry)} />)}</div>
         ) : (
@@ -180,8 +202,9 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
         {selected.length === 10 && <p className="selection-limit" role="status"><Check size={15} aria-hidden="true" /> Выбраны 10 поставщиков. Их можно заменить в таблице сравнения.</p>}
       </section>
       {detail && <OfferDialog entry={detail} onClose={() => setDetailId('')} onSave={() => save(detail)} />}
-      {comparing && compared.length >= 2 && <CompareDialog entries={compared} alternatives={entries}
+      {comparing && result && !result.failed && <CompareDialog entries={compared} alternatives={entries}
         onAdd={next => toggle(next)}
+        onRemove={offerId => setSelected(current => current.filter(id => id !== offerId))}
         onReplace={(oldId, next) => setSelected(current => current.map(id => id === oldId ? next.offer.id : id))}
         onClose={() => setComparing(false)} />}
     </div>
