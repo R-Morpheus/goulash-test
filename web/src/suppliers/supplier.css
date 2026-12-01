@@ -1,12 +1,12 @@
 .seller-page { display: grid; gap: 18px; }
 .seller-back, .seller-kicker, .seller-header, .seller-panel h2, .seller-meta > div, .review-average { display: flex; align-items: center; gap: 8px; }
 .seller-back { color: var(--green); text-decoration: none; width: fit-content; font-weight: 560; }
-.seller-header { padding: clamp(20px,4vw,36px); gap: 20px; border-radius: 16px; background: #e6eee2; }
-.seller-monogram { display: grid; place-items: center; flex: none; width: 70px; height: 70px; border-radius: 18px; background: #2f5340; color: #fff; font-size: 1.65rem; }
-.seller-kicker { color: #405b48; font-size: .9rem; }
+.seller-header { padding: clamp(20px,4vw,36px); gap: 20px; border-radius: 16px; background: var(--surface-accent); }
+.seller-monogram { display: grid; place-items: center; flex: none; width: 70px; height: 70px; border-radius: 18px; background: var(--primary); color: var(--on-primary); font-size: 1.65rem; }
+.seller-kicker { color: var(--muted); font-size: .9rem; }
 .seller-header h1 { margin: 4px 0 8px; line-height: 1.07; letter-spacing: -.045em; font-weight: 650; font-size: clamp(1.7rem,4vw,2.7rem); overflow-wrap: anywhere; }
 .seller-meta { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
-.seller-meta > div, .seller-panel { padding: clamp(16px,2.3vw,26px); background: white; border-radius: 14px; border: 1px solid var(--line); }
+.seller-meta > div, .seller-panel { padding: clamp(16px,2.3vw,26px); background: var(--surface); border-radius: 14px; border: 1px solid var(--line); }
 .seller-meta > div { align-items: flex-start; line-height: 1.5; color: var(--muted); font-size: .92rem; }
 .seller-meta svg { color: var(--green); flex: none; }
 .seller-meta strong { display: block; font-size: 1.04rem; color: var(--ink); }
@@ -21,12 +21,12 @@
 .seller-price { color: var(--green); font-weight: 580; }
 .seller-reviews li { padding: 12px 0; }
 .seller-reviews li > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.seller-reviews li span, .review-average { color: #82561f; }
+.seller-reviews li span, .review-average { color: var(--warm-text); }
 .seller-reviews p { color: var(--muted); line-height: 1.5; margin: 6px 0 0; }
 .review-average { margin-left: auto; font-size: .96rem; }
 .seller-estimate form { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,1.3fr) minmax(85px,.6fr) auto; align-items: end; gap: 12px; }
 .seller-estimate form > button { min-height: 44px; }
-.estimate-result { background: #edf4eb; border-radius: 10px; margin-top: 15px; padding: 14px 18px; display: flex; gap: 16px 30px; flex-wrap: wrap; }
+.estimate-result { background: var(--surface-accent); border-radius: 10px; margin-top: 15px; padding: 14px 18px; display: flex; gap: 16px 30px; flex-wrap: wrap; }
 .estimate-result strong { display: block; margin-top: 4px; }
 .estimate-result span, .estimate-result p, .demo-note { color: var(--muted); font-size: .9rem; }
 .estimate-result p { width: 100%; margin: 0; }

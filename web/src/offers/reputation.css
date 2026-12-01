@@ -1,5 +1,5 @@
 .seller-score { position: relative; display: inline-flex; }
-.seller-score button { display: flex; align-items: center; color: #37573f; font-size: .84rem; padding: 4px 1px; gap: 4px; }
-.seller-score svg:first-child { color: #9c691e; }
-.score-hint { display: none; position: absolute; left: 0; bottom: calc(100% + 5px); width: min(185px,65vw); padding: 10px; background: #243f30; color: white; font-size: .86rem; line-height: 1.45; border-radius: 8px; z-index: 4; }
+.seller-score button { display: flex; align-items: center; color: var(--green); font-size: .84rem; padding: 4px 1px; gap: 4px; }
+.seller-score svg:first-child { color: var(--warm-text); }
+.score-hint { display: none; position: absolute; left: 0; bottom: calc(100% + 5px); width: min(185px,65vw); padding: 10px; background: var(--tooltip); color: var(--on-tooltip); font-size: .86rem; line-height: 1.45; border-radius: 8px; z-index: 4; }
 .seller-score:hover .score-hint, .seller-score:focus-within .score-hint, .seller-score[data-pinned=true] .score-hint { display: block; }
