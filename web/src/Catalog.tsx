@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { BookmarkPlus, CalendarDays, Check, Columns3, ExternalLink, LoaderCircle, MapPin, Search, SearchX, Truck } from 'lucide-react';
+import { BookmarkPlus, CalendarDays, Check, Columns3, ExternalLink, LoaderCircle, MapPin, RotateCcw, Search, SearchX, Truck } from 'lucide-react';
 import { searchCatalog } from './api';
 import { CompareDialog, OfferDialog } from './Dialogs';
 import { cities, cityLabel, formatDate, rub, supplierName, unitLabel, units } from './types';
@@ -162,19 +162,19 @@ export default function Catalog({ onSelectionCountChange, compareRequest, onSave
     previousRequest.current = compareRequest;
   }, [compareRequest, selected.length]);
 
-  function apply(next: Filters) {
+  function apply(next: Filters, reset = false) {
     const filters = { ...next, q: next.q.trim(), quantity: next.quantity ? String(Number(next.quantity)) : '' };
     const nextQuery = queryString(filters);
-    if (nextQuery !== query) {
+    if (nextQuery !== query || reset) {
       const url = new URL(window.location.href);
       url.search = nextQuery;
-      window.history.pushState(null, '', url);
+      if (nextQuery !== query) window.history.pushState(null, '', url);
+      else if (url.href !== window.location.href) window.history.replaceState(null, '', url);
       setSelected([]);
       setComparing(false);
       setDetail(null);
-    } else if (loaded?.failed) {
-      setAttempt(n => n + 1);
     }
+    if (nextQuery === query && loaded?.failed) setAttempt(n => n + 1);
     setDraft(filters);
     setApplied(filters);
   }
@@ -230,7 +230,12 @@ export default function Catalog({ onSelectionCountChange, compareRequest, onSave
             <SelectMenu label="Единица" value={draft.unit} options={[{ value: '', label: 'Все единицы' }, ...units]}
               onChange={unit => setDraft({ ...draft, unit: unit as Filters['unit'], quantity: unit ? draft.quantity : '' })} />
           </div>
-          <button type="submit" className="search-submit"><Search size={17} aria-hidden="true" /> Найти</button>
+          <div className="search-actions">
+            <button type="submit" className="search-submit"><Search size={17} aria-hidden />Найти</button>
+            <button type="button" className="details-button search-reset" onClick={() => apply(allProducts, true)}>
+              <RotateCcw size={16} aria-hidden />Сбросить
+            </button>
+          </div>
         </form>
         <div className="presets" role="group" aria-label="Примеры закупок">
           <span className="presets-label">Быстрый поиск</span>

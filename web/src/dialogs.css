@@ -47,8 +47,13 @@
 .om-quote strong { display: block; margin-top: .2rem; font-size: 1.8rem; color: #173c2b; letter-spacing: -.045em; }
 .om-quote p { margin: .25rem 0 0; }
 .om-quote p:empty { display: none; }
-.om-section { margin: 1.5rem 0 0; }
-.om-section h3 { font-size: 1.05rem; font-weight: 650; margin-bottom: .85rem; }
+.om-offer-body { display: flex; flex-direction: column; gap: 1.5rem; }
+.om-price-group, .om-section { display: grid; min-width: 0; }
+.om-price-group { gap: 1rem; }
+.om-section { gap: .75rem; }
+.om-section h3 { font-size: 1.05rem; font-weight: 650; }
+.om-offer-body .details-button { justify-self: start; min-height: 44px; }
+.om-profile-button { text-decoration: none; background: #fff; }
 .om-dl { margin: 0; }
 .om-dl > div {
   display: grid;
@@ -123,8 +128,7 @@ p.om-price-hint { margin: 0; padding: 0 1.8rem .75rem; flex: none; }
 .om-table thead th { z-index: 2; }
 .om-demo-tag { display: inline-block; font-size: .75rem; padding: 1px 7px; color: #704820; background: #fae9ce; border-radius: 6px; margin-bottom: 5px; }
 .om-name-link { color: inherit; text-decoration-color: #9eb4a3; text-underline-offset: .15em; }
-.om-name-link:hover, .om-seller-link:hover { color: #93471e; }
-.om-seller-link { display: inline-block; margin-bottom: .65rem; color: var(--green); text-underline-offset: .16em; }
+.om-name-link:hover { color: #93471e; }
 .om-swap { display: inline-flex; gap: .35rem; align-items: center; padding: .3rem .6rem; border: 1px solid #c1d2c1; border-radius: .45rem; color: var(--green); background: white; font: inherit; font-size: .84rem; font-weight: 560; min-height: 32px; }
 .om-swap:hover { background: #f5f8f2; border-color: #7d9985; }
 .om-table .om-swap { margin-top: .55rem; }

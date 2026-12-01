@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeftRight, Check, Copy, ExternalLink, Mail, X } from 'lucide-react'
+import { ArrowLeftRight, Check, Copy, ExternalLink, Mail, Store, X } from 'lucide-react'
 import { cityLabel, formatDate, rub, supplierName, supplierReputation, unitLabel, type Entry, type Offer } from './types'
 import { SelectMenu } from './SelectMenu'
 import './dialogs.css'
@@ -197,15 +197,19 @@ export function OfferDialog({ entry, onClose, onSave }: { entry: Entry; onClose:
   const { offer } = entry
   return (
     <Modal title={supplierName(entry)} subtitle={offer.name + (entry.supplier?.profile?.demo ? ' · Демо' : '')} onClose={onClose}>
-      <div className="om-body">
-        <div className="om-quote">
-          <span>{offer.quote ? 'Стоимость ' + offer.quote.quantity + ' ' + unitLabel(offer.quote.unit) : 'Стоимость партии'}</span>
-          <strong>{total(offer)}</strong>
-          <p>{offer.quote ? rub(offer.quote.unitPriceKopecks) + ' за ' + unitLabel(offer.unit) + ' · без доставки' : offer.quoteReason}</p>
+      <div className="om-body om-offer-body">
+        <div className="om-price-group">
+          <div className="om-quote">
+            <span>{offer.quote ? 'Стоимость ' + offer.quote.quantity + ' ' + unitLabel(offer.quote.unit) : 'Стоимость партии'}</span>
+            <strong>{total(offer)}</strong>
+            <p>{offer.quote ? rub(offer.quote.unitPriceKopecks) + ' за ' + unitLabel(offer.unit) + ' · без доставки' : offer.quoteReason}</p>
+          </div>
+          {onSave && <button type="button" className="details-button save-offer-button" onClick={onSave}>Добавить в закупку</button>}
         </div>
-        {onSave && <button type="button" className="details-button save-offer-button" onClick={onSave}>Добавить в закупку</button>}
         <section className="om-section"><h3>Поставщик</h3>
-          <a className="om-seller-link" href={'#supplier/' + encodeURIComponent(offer.supplierId)} onClick={onClose}>Профиль и ассортимент</a>
+          <a className="details-button om-profile-button" href={'#supplier/' + encodeURIComponent(offer.supplierId)} onClick={onClose}>
+            <Store size={17} aria-hidden />Профиль и ассортимент
+          </a>
           <Contact entry={entry} />
         </section>
         <section className="om-section">
