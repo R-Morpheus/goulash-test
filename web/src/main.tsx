@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BookOpen, ChartNoAxesColumn, CookingPot, FolderOpen, LayoutGrid } from 'lucide-react';
 import '@fontsource-variable/inter/wght.css';
 import './styles.css';
+import { Footer } from './Footer';
 import Catalog from './Catalog';
 import { SupplierPage } from './SupplierPage';
 import { Purchases, SavePurchaseDialog } from './Purchases';
@@ -80,6 +81,7 @@ function App() {
         {inPurchases && <Purchases id={purchaseId} onOpen={openPurchase} />}
         {saving && <SavePurchaseDialog entry={saving.entry} context={saving.context} onClose={() => setSaving(null)} onOpen={openPurchase} />}
       </main>
+      <Footer />
     </>
   );
 }

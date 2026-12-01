@@ -59,6 +59,10 @@
 .pu-request .pu-field { margin: 11px 0; }
 .pu-remove { justify-self: start; padding: 5px 0; }
 .pu-remove:hover, .pu-back:hover { text-decoration: underline; }
+@media (max-width: 740px), (max-width: 940px) and (max-height: 500px) and (pointer: coarse) {
+  .pu-editor { grid-template-columns: minmax(0, 1fr); }
+  .pu-field input, .pu-field select, .pu-field textarea { font-size: 1rem; }
+}
 @media (max-width: 590px) {
   .pu-title { flex-wrap: wrap; }
   .pu-card-head { flex-wrap: wrap; }
@@ -66,8 +70,7 @@
   .pu-folder { grid-row: 1 / 3; }
   .pu-list-meta { grid-row: 2; grid-column: 2; text-align: left; font-size: .82rem; }
   .pu-chevron { grid-row: 1 / 3; grid-column: 3; }
-  .pu-facts, .pu-editor { grid-template-columns: minmax(0, 1fr); }
-  .pu-field input, .pu-field select, .pu-field textarea { font-size: 1rem; }
+  .pu-facts { grid-template-columns: minmax(0, 1fr); }
 }
 
 .pu-terms { align-self: flex-start; padding: 0; text-align: left; text-decoration: underline; }
