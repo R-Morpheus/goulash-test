@@ -1,0 +1,212 @@
+openapi: 3.0.3
+info:
+  title: Goulash · API каталога поставщиков
+  version: 0.1.0
+  description: |
+    Поиск предложений из открытых прайсов и контактных данных поставщика.
+    Начните с GET /api/v1/offers и запроса «какао». Используйте id и supplierId
+    из результата, чтобы открыть предложение или карточку поставщика.
+servers:
+  - url: /
+tags:
+  - name: Предложения
+  - name: Поставщики
+  - name: Состояние
+paths:
+  /api/v1/offers:
+    get:
+      operationId: searchOffers
+      tags: [Предложения]
+      summary: Найти предложения и рассчитать сумму партии
+      description: |
+        Фильтры можно комбинировать. Для расчёта передайте quantity и unit вместе.
+        Сервер выбирает ценовую ступень с наибольшим достигнутым минимумом.
+        Сумма включает только товар. При несовпадении единиц, недостижении минимума
+        или отсутствии запроса на расчёт поле quote равно null.
+      parameters:
+        - name: q
+          in: query
+          description: Часть названия товара.
+          schema: {type: string, maxLength: 160}
+          example: какао
+        - name: category
+          in: query
+          description: Идентификатор категории в каталоге.
+          schema: {type: string, maxLength: 160}
+          example: bakery-ingredients
+        - name: destination
+          in: query
+          description: |
+            География доставки. Поддерживаются kazan, moscow, saint-petersburg, RU
+            и соответствующие русские названия. Сейчас выдача по этим направлениям
+            включает поставщиков с опубликованной доставкой по России.
+          schema: {type: string, maxLength: 160}
+          example: Казань
+        - name: quantity
+          in: query
+          description: Количество единиц заказа. Передаётся вместе с unit.
+          schema: {type: integer, minimum: 1, maximum: 1000000}
+          example: 10
+        - name: unit
+          in: query
+          description: Единица заказа. pack-50g означает упаковку 50 г.
+          schema: {type: string, enum: [kg, pack-50g]}
+          example: kg
+        - name: limit
+          in: query
+          description: Максимальное число предложений в ответе.
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+      responses:
+        '200':
+          description: Список найденных предложений. Пустая выдача содержит пустой массив.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SearchItem'
+        '400':
+          description: Ошибка фильтра, единицы измерения или объёма.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/v1/offers/{id}:
+    get:
+      operationId: getOffer
+      tags: [Предложения]
+      summary: Получить предложение и его ценовые ступени
+      parameters:
+        - $ref: '#/components/parameters/ID'
+      responses:
+        '200':
+          description: Предложение из каталога.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Offer'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/v1/suppliers/{id}:
+    get:
+      operationId: getSupplier
+      tags: [Поставщики]
+      summary: Получить контакты и географию поставщика
+      parameters:
+        - $ref: '#/components/parameters/ID'
+      responses:
+        '200':
+          description: Карточка поставщика.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Supplier'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /health/live:
+    get:
+      operationId: liveness
+      tags: [Состояние]
+      summary: Проверить доступность HTTP-процесса
+      responses:
+        '200': {$ref: '#/components/responses/Healthy'}
+  /health/ready:
+    get:
+      operationId: readiness
+      tags: [Состояние]
+      summary: Проверить подключение к базе данных
+      responses:
+        '200': {$ref: '#/components/responses/Healthy'}
+        '503':
+          description: База данных недоступна.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+components:
+  parameters:
+    ID:
+      name: id
+      in: path
+      required: true
+      description: Идентификатор из результатов поиска.
+      schema: {type: string, minLength: 1}
+  responses:
+    Healthy:
+      description: Сервис доступен.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [status]
+            properties:
+              status: {type: string, enum: [ok]}
+    NotFound:
+      description: Запись отсутствует в каталоге.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    InternalError:
+      description: Ошибка чтения каталога.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Offer:
+      type: object
+      required: [id, supplierId, name, category, unit, prices, priceListDate, sourceUrl, checkedAt]
+      properties:
+        id: {type: string}
+        supplierId: {type: string}
+        name: {type: string}
+        category: {type: string, example: bakery-ingredients}
+        unit: {type: string, example: kg}
+        prices:
+          type: array
+          items: {$ref: '#/components/schemas/Price'}
+        priceListDate:
+          oneOf:
+            - {type: string, format: date, minLength: 10, maxLength: 10}
+            - {type: string, enum: ['']}
+          description: Дата прайс-листа в формате YYYY-MM-DD. Пустая строка означает, что дата не опубликована.
+        sourceUrl: {type: string, format: uri}
+        checkedAt: {type: string, format: date-time, description: Время успешного чтения источника.}
+    SearchItem:
+      allOf:
+        - $ref: '#/components/schemas/Offer'
+        - type: object
+          required: [quote]
+          properties:
+            quote:
+              type: object
+              nullable: true
+              required: [quantity, unit, unitPriceKopecks, totalKopecks, currency]
+              properties:
+                quantity: {type: integer, format: int64}
+                unit: {type: string, enum: [kg, pack-50g]}
+                unitPriceKopecks: {type: integer, format: int64}
+                totalKopecks: {type: integer, format: int64, description: Сумма за товар без доставки.}
+                currency: {type: string, enum: [RUB]}
+    Price:
+      type: object
+      required: [minQuantity, unitPriceKopecks]
+      properties:
+        minQuantity: {type: number, description: Минимальное количество для применения цены.}
+        unitPriceKopecks: {type: integer, format: int64, description: Цена за единицу в копейках.}
+    Supplier:
+      type: object
+      required: [id, name, website, contactEmail, deliveryScope, sourceUrl, checkedAt]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        website: {type: string, format: uri}
+        contactEmail: {type: string, description: Адрес электронной почты из источника.}
+        deliveryScope: {type: string, enum: [RU, unknown], description: RU означает опубликованную доставку по России.}
+        sourceUrl: {type: string, format: uri}
+        checkedAt: {type: string, format: date-time}
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string}

@@ -1,0 +1,69 @@
+package httpapi
+
+import (
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"goulash-test/internal/catalog"
+)
+
+func TestQuote(t *testing.T) {
+	offer := catalog.Offer{Unit: "kg", Prices: []catalog.Price{
+		{MinQuantity: 5, UnitPriceKopecks: 145100},
+		{MinQuantity: 1, UnitPriceKopecks: 149600},
+	}}
+	for _, tc := range []struct {
+		quantity int64
+		total    int64
+	}{{1, 149600}, {4, 598400}, {5, 725500}, {10, 1451000}} {
+		got := quoteFor(offer, tc.quantity, "kg")
+		if got == nil || got.TotalKopecks != tc.total || got.Quantity != tc.quantity || got.Currency != "RUB" {
+			t.Fatalf("quantity %d: unexpected quote %+v", tc.quantity, got)
+		}
+	}
+	offer.Unit = "pack-50g"
+	if got := quoteFor(offer, 10, "kg"); got != nil {
+		t.Errorf("incompatible package: %+v", got)
+	}
+	offer.Prices = []catalog.Price{{MinQuantity: 5, UnitPriceKopecks: math.MaxInt64}}
+	for _, quantity := range []int64{0, 4, 5} {
+		if got := quoteFor(offer, quantity, "pack-50g"); got != nil {
+			t.Errorf("quantity %d: expected no quote, got %+v", quantity, got)
+		}
+	}
+}
+
+func TestInvalidSearchReturnsBadRequest(t *testing.T) {
+	handler := New(&catalog.Store{})
+	for _, query := range []string{
+		"limit=0", "limit=101", "q=a&q=b", "q=%00", "destination=Madrid",
+		"quantity=10", "unit=kg", "unit=kg&quantity=0", "quantity=1.5&unit=kg",
+		"quantity=1000001&unit=kg", "quantity=1&unit=litre", "extra=yes",
+	} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/offers?"+query, nil))
+		if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"error"`) {
+			t.Errorf("query %q: HTTP %d: %s", query, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestStaticRoutes(t *testing.T) {
+	handler := New(&catalog.Store{})
+	for _, tc := range []struct{ path, content string }{
+		{"/health/live", `"status":"ok"`},
+		{"/openapi.yaml", "openapi: 3.0.3"},
+		{"/docs/", "SwaggerUIBundle"},
+		{"/docs/assets/swagger-ui.css", ".swagger-ui"},
+		{"/docs/assets/swagger-ui-bundle.js", "SwaggerUIBundle"},
+	} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, tc.path, nil))
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), tc.content) {
+			t.Errorf("unexpected response for %s (HTTP %d)", tc.path, w.Code)
+		}
+	}
+}
