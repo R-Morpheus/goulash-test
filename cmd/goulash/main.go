@@ -15,7 +15,6 @@ import (
 
 	"goulash-test/internal/catalog"
 	"goulash-test/internal/httpapi"
-	"goulash-test/internal/importer"
 )
 
 func main() {
@@ -29,11 +28,23 @@ func main() {
 
 func run(ctx context.Context, args []string) error {
 	command := "serve"
-	if len(args) == 1 {
+	if len(args) > 0 {
 		command = args[0]
 	}
-	if len(args) > 1 || (command != "serve" && command != "import" && command != "healthcheck") {
-		return errors.New("usage: goulash [serve|import|healthcheck]")
+	var sources []supplierSource
+	switch command {
+	case "import":
+		var err error
+		sources, err = selectSources(args[1:])
+		if err != nil {
+			return err
+		}
+	case "serve", "healthcheck":
+		if len(args) > 1 {
+			return errors.New("usage: goulash [serve|import [supplier-id]|healthcheck]")
+		}
+	default:
+		return errors.New("usage: goulash [serve|import [supplier-id]|healthcheck]")
 	}
 	port := os.Getenv("PORT")
 	if port == "" {
@@ -65,17 +76,7 @@ func run(ctx context.Context, args []string) error {
 		return fmt.Errorf("initialize catalog: %w", err)
 	}
 	if command == "import" {
-		job, cancel := context.WithTimeout(ctx, 2*time.Minute)
-		defer cancel()
-		data, err := importer.Fetch(job)
-		if err != nil {
-			return fmt.Errorf("fetch supplier price list: %w", err)
-		}
-		if err := store.Import(job, data); err != nil {
-			return fmt.Errorf("save catalog: %w", err)
-		}
-		slog.Info("import complete", "supplier", data.Supplier.ID, "offers", len(data.Offers))
-		return nil
+		return importSources(ctx, sources, store.Import)
 	}
 
 	server := &http.Server{
