@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: Goulash · API каталога поставщиков
-  version: 0.4.0
+  version: 0.5.0
   description: |
-    Поиск предложений из открытых прайсов и контактных данных поставщика.
+    Поиск по открытым прайсам и демонстрационному каталогу продуктов. Профили вымышленных компаний помечены profile.demo.
     Начните с GET /api/v1/offers и запроса «какао». Используйте id и supplierId
     из результата, чтобы открыть предложение или карточку поставщика.
 servers:
@@ -22,9 +22,11 @@ paths:
       description: |
         Фильтры можно комбинировать. Для расчёта передайте quantity и unit вместе.
         Сервер выбирает ценовую ступень с наибольшим достигнутым минимумом.
-        Сумма включает только товар. Для расчёта учитываются единица, кратность заказа и условия поставщика.
+        Поле quote.totalKopecks содержит стоимость товара. Для расчёта учитываются единица, кратность заказа и условия поставщика.
         Если для запрошенной партии сумму определить нельзя, quote равен null, а quoteReason объясняет причину.
         Без запроса расчёта quote равен null и поле quoteReason отсутствует.
+        Для демонстрационных складов поле delivery содержит ориентировочный тариф до города закупки.
+        Словарь suppliers содержит карточки поставщиков для текущей страницы выдачи.
       parameters:
         - name: q
           in: query
@@ -36,6 +38,14 @@ paths:
           description: Идентификатор категории в каталоге.
           schema: {type: string, maxLength: 160}
           example: bakery-ingredients
+        - name: offerUnit
+          in: query
+          description: Отобрать предложения с заданной единицей продажи. Можно использовать без объёма или совместить с расчётом.
+          schema: {type: string, enum: [kg, l, pcs, pack-50g]}
+        - name: supplierId
+          in: query
+          description: Точный идентификатор поставщика. Возвращает его ассортимент с учётом остальных фильтров.
+          schema: {type: string, maxLength: 160}
         - name: destination
           in: query
           description: |
@@ -51,8 +61,8 @@ paths:
           example: 10
         - name: unit
           in: query
-          description: Единица заказа. pack-50g означает упаковку 50 г.
-          schema: {type: string, enum: [kg, pack-50g]}
+          description: Единица заказа. kg — килограмм, l — литр, pcs — штука, pack-50g — упаковка 50 г.
+          schema: {type: string, enum: [kg, l, pcs, pack-50g]}
           example: kg
         - name: limit
           in: query
@@ -65,8 +75,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items]
+                required: [items, suppliers]
                 properties:
+                  suppliers:
+                    type: object
+                    additionalProperties: {$ref: '#/components/schemas/Supplier'}
+                    description: Ключ — идентификатор поставщика из поля supplierId.
                   items:
                     type: array
                     items:
@@ -96,7 +110,7 @@ paths:
     get:
       operationId: getSupplier
       tags: [Поставщики]
-      summary: Получить контакты и географию поставщика
+      summary: Получить контакты, склад и отзывы поставщика
       parameters:
         - $ref: '#/components/parameters/ID'
       responses:
@@ -190,6 +204,8 @@ paths:
         Для расчёта разницы нужны как минимум две известные суммы. Все предложения с минимальной суммой получают 0.
         При неизвестной сумме или отсутствии второй цены deltaKopecks равен null.
         Условия и характеристики товара можно сопоставить по полям offer и supplier.
+        При наличии демопрофиля offer.delivery показывает срок и стоимость доставки до города закупки.
+        Сведения о складе и отзывы берутся из сохранённого снимка supplier.profile.
       security: [{visitorCookie: []}]
       parameters:
         - $ref: '#/components/parameters/PurchaseID'
@@ -376,7 +392,7 @@ components:
         query: {type: string, maxLength: 160, example: какао}
         destination: {type: string, description: Направление доставки из поиска., example: Казань}
         quantity: {type: integer, format: int64, minimum: 1, maximum: 1000000, example: 10}
-        unit: {type: string, enum: [kg, pack-50g]}
+        unit: {type: string, enum: [kg, l, pcs, pack-50g]}
         offerId: {type: string, minLength: 1, maxLength: 160}
     Purchase:
       type: object
@@ -387,7 +403,7 @@ components:
         query: {type: string}
         destination: {type: string}
         quantity: {type: integer, format: int64, minimum: 0, description: 0 для черновика без количества.}
-        unit: {type: string, enum: [kg, pack-50g, '']}
+        unit: {type: string, enum: [kg, l, pcs, pack-50g, '']}
         candidateCount: {type: integer, format: int64, minimum: 0}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
@@ -455,7 +471,7 @@ components:
             - {type: string, format: date, minLength: 10, maxLength: 10}
             - {type: string, enum: ['']}
           description: Дата прайс-листа в формате YYYY-MM-DD. Пустая строка означает, что дата не опубликована.
-        sourceUrl: {type: string, format: uri}
+        sourceUrl: {type: string, description: Адрес источника или внутренний путь к демонстрационному профилю.}
         checkedAt: {type: string, format: date-time, description: Время успешного чтения источника.}
     SearchItem:
       allOf:
@@ -463,6 +479,8 @@ components:
         - type: object
           required: [quote]
           properties:
+            delivery:
+              $ref: '#/components/schemas/DeliveryEstimate'
             quoteReason:
               type: string
               description: Объяснение для покупателя, если по запрошенным количеству и единице сумму рассчитать нельзя.
@@ -472,10 +490,31 @@ components:
               required: [quantity, unit, unitPriceKopecks, totalKopecks, currency]
               properties:
                 quantity: {type: integer, format: int64}
-                unit: {type: string, enum: [kg, pack-50g]}
+                unit: {type: string, enum: [kg, l, pcs, pack-50g]}
                 unitPriceKopecks: {type: integer, format: int64}
                 totalKopecks: {type: integer, format: int64, description: Сумма за товар без доставки.}
                 currency: {type: string, enum: [RUB]}
+    DeliveryEstimate:
+      type: object
+      required: [fromCity, toCity, costKopecks, minDays, maxDays, estimated]
+      description: |
+        Оценка для демонстрационного склада, указанного города и совместимой партии.
+        База внутри города составляет 300 ₽ (перевозка 1–2 дня), между Москвой и Петербургом 750 ₽ (2–3 дня),
+        между Казанью и Москвой 850 ₽ (2–4 дня), между Казанью и Петербургом 1 100 ₽ (3–5 дней).
+        К базе прибавляются 8 ₽ за кг или литр, 2 ₽ за штуку или 0,40 ₽ за упаковку 50 г.
+        Срок включает подготовку на складе (dispatchDays) и перевозку. Расчёт ведётся до города, без привязки к адресу.
+        При неизвестном складе, городе или объёме и при несовместимой единице или фасовке поле delivery отсутствует.
+      properties:
+        fromCity: {type: string, enum: [kazan, moscow, saint-petersburg]}
+        toCity: {type: string, enum: [kazan, moscow, saint-petersburg]}
+        costKopecks: {type: integer, format: int64, minimum: 0}
+        minDays: {type: integer, minimum: 1}
+        maxDays: {type: integer, minimum: 1}
+        estimated: {type: boolean, enum: [true]}
+        totalWithDeliveryKopecks:
+          type: integer
+          format: int64
+          description: Стоимость товара и перевозки в копейках. Присутствует при известной цене товара и представимой сумме.
     Price:
       type: object
       required: [minQuantity, unitPriceKopecks]
@@ -488,14 +527,33 @@ components:
       properties:
         id: {type: string}
         name: {type: string}
-        website: {type: string, format: uri}
+        website: {type: string, description: Сайт поставщика при наличии.}
         contactEmail: {type: string, description: Адрес электронной почты из источника.}
+        profile:
+          $ref: '#/components/schemas/SupplierProfile'
         deliveryScope:
           type: string
           enum: [RU, unknown]
           description: RU означает опубликованную доставку по России, unknown — отсутствие подтверждения.
-        sourceUrl: {type: string, format: uri}
+        sourceUrl: {type: string, description: Адрес источника или внутренний путь к демонстрационному профилю.}
         checkedAt: {type: string, format: date-time}
+    SupplierProfile:
+      type: object
+      required: [demo, warehouseCity, warehouseAddress, dispatchDays, reviews]
+      properties:
+        demo: {type: boolean, description: Признак вымышленного поставщика и демонстрационных отзывов.}
+        warehouseCity: {type: string, enum: [kazan, moscow, saint-petersburg]}
+        warehouseAddress: {type: string}
+        dispatchDays: {type: integer, minimum: 0, description: Срок подготовки на складе в днях.}
+        reviews:
+          type: array
+          items:
+            type: object
+            required: [author, rating, text]
+            properties:
+              author: {type: string}
+              rating: {type: integer, minimum: 1, maximum: 5}
+              text: {type: string}
     Error:
       type: object
       required: [error]

@@ -62,19 +62,21 @@ func New(store *catalog.Store) http.Handler {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		offers, err := store.Search(r.Context(), search.filter)
+		offers, err := store.SearchWithSuppliers(r.Context(), search.filter)
 		if err != nil {
 			storeError(w, err)
 			return
 		}
 		items := make([]searchItem, 0, len(offers))
-		for _, offer := range offers {
-			calculated, reason := quoteFor(offer, search.quantity, search.unit)
-			items = append(items, searchItem{Offer: offer, Quote: calculated, QuoteReason: reason})
+		suppliers := make(map[string]catalog.Supplier)
+		for _, row := range offers {
+			items = append(items, offerView(row.Offer, row.Supplier, search.quantity, search.unit, search.filter.Destination))
+			suppliers[row.Supplier.ID] = row.Supplier
 		}
 		writeJSON(w, http.StatusOK, struct {
-			Items []searchItem `json:"items"`
-		}{Items: items})
+			Items     []searchItem                `json:"items"`
+			Suppliers map[string]catalog.Supplier `json:"suppliers"`
+		}{items, suppliers})
 	})
 	mux.HandleFunc("GET /api/v1/offers/{id}", func(w http.ResponseWriter, r *http.Request) {
 		offer, err := store.GetOffer(r.Context(), r.PathValue("id"))
@@ -106,8 +108,9 @@ type searchOptions struct {
 
 type searchItem struct {
 	catalog.Offer
-	Quote       *quote `json:"quote"`
-	QuoteReason string `json:"quoteReason,omitempty"`
+	Quote       *quote            `json:"quote"`
+	QuoteReason string            `json:"quoteReason,omitempty"`
+	Delivery    *deliveryEstimate `json:"delivery,omitempty"`
 }
 
 type quote struct {
@@ -118,16 +121,28 @@ type quote struct {
 	Currency         string `json:"currency"`
 }
 
+func offerView(offer catalog.Offer, supplier catalog.Supplier, quantity int64, unit, destination string) searchItem {
+	price, reason := quoteFor(offer, quantity, unit)
+	return searchItem{
+		Offer: offer, Quote: price, QuoteReason: reason,
+		Delivery: estimateDelivery(supplier.Profile, destination, offer, quantity, unit, price),
+	}
+}
+
+var unitNames = map[string]string{"kg": "кг", "l": "л", "pcs": "шт.", "pack-50g": "уп. по 50 г"}
+
+func supportedUnit(unit string) bool {
+	_, ok := unitNames[unit]
+	return ok
+}
+
 func quoteFor(offer catalog.Offer, quantity int64, unit string) (*quote, string) {
 	if quantity <= 0 {
 		return nil, ""
 	}
-	unitLabel := offer.Unit
-	switch offer.Unit {
-	case "kg":
-		unitLabel = "кг"
-	case "pack-50g":
-		unitLabel = "уп. по 50 г"
+	unitLabel, ok := unitNames[offer.Unit]
+	if !ok {
+		unitLabel = offer.Unit
 	}
 	if unit != offer.Unit {
 		return nil, fmt.Sprintf("Укажите количество в единицах предложения (%s).", unitLabel)
@@ -162,7 +177,7 @@ func parseSearch(raw string) (searchOptions, error) {
 	}
 	for key, entries := range values {
 		switch key {
-		case "q", "category", "destination", "limit", "quantity", "unit":
+		case "q", "category", "supplierId", "offerUnit", "destination", "limit", "quantity", "unit":
 		default:
 			return search, fmt.Errorf("unknown query parameter %q", key)
 		}
@@ -178,8 +193,13 @@ func parseSearch(raw string) (searchOptions, error) {
 	search.filter = catalog.Filter{
 		Query:       values.Get("q"),
 		Category:    values.Get("category"),
+		SupplierID:  values.Get("supplierId"),
+		Unit:        values.Get("offerUnit"),
 		Destination: values.Get("destination"),
 		Limit:       20,
+	}
+	if values.Has("offerUnit") && !supportedUnit(search.filter.Unit) {
+		return search, errors.New("offerUnit must be kg, l, pcs or pack-50g")
 	}
 	if search.filter.Destination != "" && !catalog.SupportsDestination(search.filter.Destination) {
 		return search, errors.New("unsupported destination, select kazan, moscow, saint-petersburg or RU")
@@ -198,8 +218,8 @@ func parseSearch(raw string) (searchOptions, error) {
 		}
 		search.quantity = quantity
 		search.unit = values.Get("unit")
-		if search.unit != "kg" && search.unit != "pack-50g" {
-			return search, errors.New("provide unit kg or pack-50g together with quantity")
+		if !supportedUnit(search.unit) {
+			return search, errors.New("provide unit kg, l, pcs or pack-50g together with quantity")
 		}
 	}
 	return search, nil

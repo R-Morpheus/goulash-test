@@ -18,7 +18,7 @@ func comparePurchase(p *catalog.PurchaseDetail) []comparisonItem {
 	minimum := int64(math.MaxInt64)
 	priced := 0
 	for _, c := range p.Candidates {
-		view := candidateView(c, p.Quantity, p.Unit)
+		view := candidateView(c, p.Quantity, p.Unit, p.Destination)
 		items = append(items, comparisonItem{Supplier: view.Supplier, Offer: view.Offer})
 		if q := view.Offer.Quote; q != nil {
 			minimum = min(minimum, q.TotalKopecks)

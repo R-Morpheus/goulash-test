@@ -104,15 +104,14 @@ type candidateResponse struct {
 	Version  int64            `json:"version"`
 }
 
-func candidateView(c catalog.Candidate, quantity int64, unit string) candidateResponse {
-	price, reason := quoteFor(c.Offer, quantity, unit)
-	return candidateResponse{c.Supplier, searchItem{c.Offer, price, reason}, c.Status, c.Note, c.Version}
+func candidateView(c catalog.Candidate, quantity int64, unit, destination string) candidateResponse {
+	return candidateResponse{c.Supplier, offerView(c.Offer, c.Supplier, quantity, unit, destination), c.Status, c.Note, c.Version}
 }
 
 func writePurchase(w http.ResponseWriter, status int, p catalog.PurchaseDetail) {
 	candidates := make([]candidateResponse, 0, len(p.Candidates))
 	for _, c := range p.Candidates {
-		candidates = append(candidates, candidateView(c, p.Quantity, p.Unit))
+		candidates = append(candidates, candidateView(c, p.Quantity, p.Unit, p.Destination))
 	}
 	writeJSON(w, status, struct {
 		catalog.Purchase
@@ -203,8 +202,8 @@ func (api purchaseAPI) create(w http.ResponseWriter, r *http.Request) {
 	case !catalog.SupportsDestination(input.Destination):
 		writeError(w, http.StatusBadRequest, "unsupported destination")
 		return
-	case (quantity == nil && input.Unit != "") || (quantity != nil && (*quantity < 1 || *quantity > 1_000_000 || (input.Unit != "kg" && input.Unit != "pack-50g"))):
-		writeError(w, http.StatusBadRequest, "provide quantity from 1 to 1000000 together with unit kg or pack-50g")
+	case (quantity == nil && input.Unit != "") || (quantity != nil && (*quantity < 1 || *quantity > 1_000_000 || !supportedUnit(input.Unit))):
+		writeError(w, http.StatusBadRequest, "provide quantity from 1 to 1000000 together with unit kg, l, pcs or pack-50g")
 		return
 	case id != nil && !validUUID(*id):
 		writeError(w, http.StatusBadRequest, "id must be a UUID")
@@ -286,7 +285,7 @@ func (api purchaseAPI) putCandidate(w http.ResponseWriter, r *http.Request) {
 		storeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, candidateView(c, c.Quantity, c.Unit))
+	writeJSON(w, http.StatusOK, candidateView(c, c.Quantity, c.Unit, c.Destination))
 }
 
 func (api purchaseAPI) updateCandidate(w http.ResponseWriter, r *http.Request) {
@@ -323,7 +322,7 @@ func (api purchaseAPI) updateCandidate(w http.ResponseWriter, r *http.Request) {
 		storeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, candidateView(c, c.Quantity, c.Unit))
+	writeJSON(w, http.StatusOK, candidateView(c, c.Quantity, c.Unit, c.Destination))
 }
 
 func (api purchaseAPI) deleteCandidate(w http.ResponseWriter, r *http.Request) {
