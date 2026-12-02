@@ -82,3 +82,26 @@
   .result-controls > div:first-child, .result-controls > div:last-child { width: 100%; }
   .result-controls .select-menu > button { min-height: 42px; }
 }
+
+.catalog-transition { position: relative; }
+.catalog-transition-content { transition: opacity 160ms ease-out; }
+.catalog-transition-content[inert] { opacity: .46; transition-delay: 120ms; }
+.catalog-refresh-label {
+  position: absolute;
+  inset-block-start: 10px;
+  inset-inline-start: 12px;
+  padding: .35rem .7rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border-accent);
+  border-radius: 20px;
+  font-size: .85rem;
+  box-shadow: 0 2px 6px var(--line);
+  animation: catalog-refresh-label-in 120ms ease-out 120ms backwards;
+}
+@keyframes catalog-refresh-label-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-transition-content { transition-duration: 0s; }
+  .catalog-refresh-label { animation-duration: 0s; }
+}

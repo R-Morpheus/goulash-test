@@ -14,6 +14,7 @@ import { units, type Entry, type SearchContext } from '../offers/model';
 import { SelectMenu } from '../ui/SelectMenu';
 import { allProducts, examples, queryString, readFilters, type Filters } from './filters';
 import { OfferCard } from './OfferCard';
+import { CatalogTransition } from './CatalogTransition';
 
 type CatalogView = 'grid' | 'list';
 const viewKey = 'goulash.catalog-view';
@@ -43,7 +44,7 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
   const destination = applied.destination ?? preferredCity;
   const query = queryString({ ...applied, destination });
   const urlQuery = queryString(applied);
-  const { result, visibleEntries, hasMore, loadMore, retry } = useCatalogResults(query, preferences);
+  const { result, displayed, visibleEntries, hasMore, loadMore, retry } = useCatalogResults(query, preferences);
   const recommendationQuery = applied.q.trim() || applied.category ? query : null;
   const recommendations = useRecommendations(recommendationQuery, !comparisonPage);
   const knownOffers = useMemo(() => {
@@ -221,12 +222,14 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
             onClick={() => apply(example.filters)}>{example.label}</button>)}
         </div>
       </section>
-      {recommendationQuery && entries.length > 0 && <Recommendations selection={recommendations} selected={selected}
-        compareDisabledReason={compareDisabledReason} onToggle={toggle} onSave={save} onDetails={openDetails} />}
+      <CatalogTransition pending={!result || (!!recommendationQuery && entries.length > 0 && recommendations.loading)} label={recommendationQuery ? 'Подбираем поставщиков…' : 'Обновляем каталог…'}>
+        {recommendationQuery && entries.length > 0 ? <Recommendations selection={recommendations} selected={selected}
+          compareDisabledReason={compareDisabledReason} onToggle={toggle} onSave={save} onDetails={openDetails} /> : null}
+      </CatalogTransition>
       <section className="results-section" aria-labelledby="results-title" aria-busy={!result}>
         <div className="results-toolbar">
           <div className="results-heading"><h2 id="results-title">Предложения</h2>
-            {result && !result.failed && <span className="result-count" aria-label={`Показано: ${visibleEntries.length}`}>{visibleEntries.length}{hasMore ? '+' : ''}</span>}
+            {displayed && !displayed.failed && <span className="result-count" aria-label={`Показано: ${visibleEntries.length}`}>{visibleEntries.length}{hasMore ? '+' : ''}</span>}
           </div>
           <div className="catalog-view" role="group" aria-label="Вид предложений">
             <button type="button" aria-label="Карточки" title="Карточки" aria-pressed={view === 'grid'} onClick={() => changeView('grid')}>
@@ -237,11 +240,11 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
             </button>
           </div>
           <div className="results-actions">
-            {selected.length === 0 && distinctOffers.length >= 10 && <button className="details-button quick-compare" type="button" onClick={() => {
+            {selected.length === 0 && distinctOffers.length >= 10 && <button className="details-button quick-compare" type="button" disabled={!result} onClick={() => {
               setSelected(distinctOffers.slice(0, 10).map(item => item.offer.id));
               setComparing(true);
             }}><Columns3 size={17} aria-hidden />Сравнить 10 поставщиков</button>}
-            <button type="button" className="compare-button" disabled={selected.length < 2}
+            <button type="button" className="compare-button" disabled={!result || selected.length < 2}
               onClick={() => setComparing(true)} title={selected.length < 2 ? 'Отметьте от двух до десяти поставщиков' : undefined}>
               <Columns3 size={17} aria-hidden="true" />Сравнить{selected.length > 0 && ` (${selected.length})`}
             </button>
@@ -249,27 +252,29 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
         </div>
         <ResultControls value={preferences} onChange={setPreferences} />
         <span className="sr-only" role="status">{!result ? 'Идёт поиск' : result.failed ? 'Ошибка загрузки' : `Показано предложений: ${visibleEntries.length}`}</span>
-        {!result ? (
-          <div className="catalog-state"><LoaderCircle size={26} aria-hidden="true" /><p>Ищем предложения…</p></div>
-        ) : result.failed ? (
-          <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Не удалось загрузить каталог</h3>
-            <button type="button" className="details-button" onClick={retry}>Повторить поиск</button></div>
-        ) : visibleEntries.length ? (
-          <div className="offers-grid" data-view={view}>{visibleEntries.map(entry =>
-            <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} compareDisabledReason={compareDisabledReason(entry)}
-              recommended={recommendedOffers.has(entry.offer.id)} showPriceDate={preferences.sort === 'recent'}
-              onToggle={() => toggle(entry)} onDetails={() => openDetails(entry)} onSave={() => save(entry)} />)}</div>
-        ) : (
-          <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Предложений не найдено</h3>
-            <p>Попробуйте другое название товара или посмотрите предложения по всем направлениям.</p>
-            <button type="button" className="details-button" onClick={() => apply(allProducts)}>Все продукты</button></div>
-        )}
-        {result && hasMore && <div className="catalog-pagination">
-          {result.paging === 'failed' && <p role="alert">Не удалось загрузить следующую страницу.</p>}
-          <button type="button" className="details-button" disabled={result.paging === 'loading'} onClick={() => void loadMore(true)}>
-            {result.paging === 'loading' ? 'Загружаем…' : result.paging === 'failed' ? 'Повторить загрузку' : 'Показать ещё'}
-          </button>
-        </div>}
+        <CatalogTransition pending={!result} label="Обновляем предложения…">
+          {!result ? (
+            <div className="catalog-state"><LoaderCircle size={26} aria-hidden="true" /><p>Ищем предложения…</p></div>
+          ) : result.failed ? (
+            <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Не удалось загрузить каталог</h3>
+              <button type="button" className="details-button" onClick={retry}>Повторить поиск</button></div>
+          ) : visibleEntries.length ? (
+            <div className="offers-grid" data-view={view}>{visibleEntries.map(entry =>
+              <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} compareDisabledReason={compareDisabledReason(entry)}
+                recommended={recommendedOffers.has(entry.offer.id)} showPriceDate={preferences.sort === 'recent'}
+                onToggle={() => toggle(entry)} onDetails={() => openDetails(entry)} onSave={() => save(entry)} />)}</div>
+          ) : (
+            <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Предложений не найдено</h3>
+              <p>Попробуйте другое название товара или посмотрите предложения по всем направлениям.</p>
+              <button type="button" className="details-button" onClick={() => apply(allProducts)}>Все продукты</button></div>
+          )}
+          {result && hasMore && <div className="catalog-pagination">
+            {result.paging === 'failed' && <p role="alert">Не удалось загрузить следующую страницу.</p>}
+            <button type="button" className="details-button" disabled={result.paging === 'loading'} onClick={() => void loadMore(true)}>
+              {result.paging === 'loading' ? 'Загружаем…' : result.paging === 'failed' ? 'Повторить загрузку' : 'Показать ещё'}
+            </button>
+          </div>}
+        </CatalogTransition>
         {selected.length === 10 && <p className="selection-limit" role="status"><Check size={15} aria-hidden="true" /> Выбраны 10 поставщиков. Их можно заменить в таблице сравнения.</p>}
       </section>
       {detail && <OfferDialog entry={detail} onClose={() => setOpenOffer(null)} onSave={() => save(detail)} />}

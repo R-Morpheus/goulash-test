@@ -9,16 +9,16 @@ export function useCatalogResults(query: string, { sort, size }: ResultPreferenc
   const params = new URLSearchParams(query);
   if (sort !== 'default') params.set('sort', sort);
   params.set('limit', String(size));
-  const key = params.toString();
+  const requestQuery = params.toString();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const key = attempt + '|' + requestQuery;
   const pendingPage = useRef<AbortController | null>(null);
   const result = loaded?.key === key ? loaded : null;
 
   useEffect(() => {
     const request = new AbortController();
-    setLoaded(null);
-    searchCatalogPage(key, request.signal, size).then(page => {
+    searchCatalogPage(requestQuery, request.signal, size).then(page => {
       if (!request.signal.aborted) setLoaded({ key, ...page, visibleLimit: size });
     }).catch(() => {
       if (!request.signal.aborted) setLoaded({ key, entries: [], visibleLimit: size, failed: true });
@@ -28,7 +28,7 @@ export function useCatalogResults(query: string, { sort, size }: ResultPreferenc
       pendingPage.current?.abort();
       pendingPage.current = null;
     };
-  }, [key, size, attempt]);
+  }, [key, requestQuery, size]);
 
   const loadMore = useCallback(async (reveal = false) => {
     if (!result || pendingPage.current) return;
@@ -42,7 +42,7 @@ export function useCatalogResults(query: string, { sort, size }: ResultPreferenc
     pendingPage.current = request;
     setLoaded({ ...result, paging: 'loading' });
     try {
-      const page = await searchCatalogPage(key, request.signal, size, offset);
+      const page = await searchCatalogPage(requestQuery, request.signal, size, offset);
       if (request.signal.aborted) return;
       setLoaded(current => {
         if (current?.key !== key || current.nextOffset !== offset) return current;
@@ -56,9 +56,9 @@ export function useCatalogResults(query: string, { sort, size }: ResultPreferenc
     } finally {
       if (pendingPage.current === request) pendingPage.current = null;
     }
-  }, [key, result, size]);
+  }, [key, requestQuery, result, size]);
 
-  const visibleEntries = result?.entries.slice(0, result.visibleLimit) ?? [];
-  const hasMore = !!result && (result.entries.length > result.visibleLimit || !!result.nextOffset);
-  return { result, visibleEntries, hasMore, loadMore, retry: () => setAttempt(n => n + 1) };
+  const visibleEntries = loaded?.entries.slice(0, loaded.visibleLimit) ?? [];
+  const hasMore = !!loaded && (loaded.entries.length > loaded.visibleLimit || !!loaded.nextOffset);
+  return { result, displayed: loaded, visibleEntries, hasMore, loadMore, retry: () => setAttempt(n => n + 1) };
 }
