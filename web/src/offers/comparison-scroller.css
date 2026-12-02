@@ -1,0 +1,4 @@
+.om-table-scroll[data-pannable] table { cursor: grab; }
+.om-table-scroll[data-pannable] a { cursor: pointer; }
+.om-table-scroll[data-dragging],
+.om-table-scroll[data-dragging] table { cursor: grabbing; -webkit-user-select: none; user-select: none; }

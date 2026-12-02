@@ -3,6 +3,7 @@ import { ArrowLeftRight, X } from 'lucide-react'
 import { rub, supplierName, type Entry } from './model'
 import { SelectMenu } from '../ui/SelectMenu'
 import { Modal } from '../ui/Modal'
+import { ComparisonScroller } from './ComparisonScroller'
 import { documentSummary } from '../suppliers/SupplierDocuments'
 import { Contact, deliveryTerms, rating, reliability, Reputation, sources, Sources, terms, total, type Term } from './offerDetails'
 import './dialogs.css'
@@ -114,7 +115,7 @@ export function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, 
         <h3>Сравнение пусто</h3>
         <p>Отметьте товары в каталоге или верните колонку через «Добавить поставщика».</p>
         <a className="compare-button" href="#catalog" onClick={onNavigate}>Перейти в каталог</a>
-      </div> : <div className="om-table-scroll" role="region" aria-label="Таблица сравнения" tabIndex={0}>
+      </div> : <ComparisonScroller>
         <table className="om-table" style={{ minWidth: 170 + entries.length * 205 }}>
           <thead><tr>
             <th scope="col">Условия</th>
@@ -145,7 +146,7 @@ export function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, 
             {!visible.length && !showSources && <tr><td colSpan={entries.length + 1}>У выбранных предложений совпадают все условия.</td></tr>}
           </tbody>
         </table>
-      </div>}
+      </ComparisonScroller>}
     </>
   )
 }
