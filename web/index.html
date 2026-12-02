@@ -6,6 +6,16 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f7f8f3" />
     <script>
+      // Start a refreshed catalog at its search form while results load.
+      if ((!location.hash || location.hash === '#catalog') &&
+          performance.getEntriesByType('navigation')[0]?.type === 'reload' &&
+          history.scrollRestoration === 'auto') {
+        history.scrollRestoration = 'manual';
+        window.addEventListener('pageshow', () => {
+          requestAnimationFrame(() => { history.scrollRestoration = 'auto'; });
+        }, { once: true });
+      }
+
       // Choose the first paint before styles and the React bundle are loaded.
       {
         let saved;
