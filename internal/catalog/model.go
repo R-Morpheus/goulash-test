@@ -14,12 +14,22 @@ type Review struct {
 	Text   string `json:"text"`
 }
 
+type SupplierDocument struct {
+	ID          string `json:"id"`
+	Kind        string `json:"kind"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	OfferID     string `json:"offerId,omitempty"`
+	Product     string `json:"product,omitempty"`
+}
+
 type SupplierProfile struct {
-	Demo             bool     `json:"demo"`
-	WarehouseCity    string   `json:"warehouseCity"`
-	WarehouseAddress string   `json:"warehouseAddress"`
-	DispatchDays     int      `json:"dispatchDays"`
-	Reviews          []Review `json:"reviews"`
+	Demo             bool               `json:"demo"`
+	WarehouseCity    string             `json:"warehouseCity"`
+	WarehouseAddress string             `json:"warehouseAddress"`
+	DispatchDays     int                `json:"dispatchDays"`
+	Reviews          []Review           `json:"reviews"`
+	Documents        []SupplierDocument `json:"documents,omitempty"`
 }
 
 type Supplier struct {

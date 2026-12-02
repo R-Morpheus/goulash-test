@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Goulash · API каталога поставщиков
-  version: 0.9.0
+  version: 0.10.0
   description: |
     Поиск по открытым прайсам и демонстрационному каталогу продуктов. Профили вымышленных компаний помечены profile.demo.
     Начните с GET /api/v1/offers и запроса «какао». Используйте id и supplierId
@@ -119,7 +119,7 @@ paths:
     get:
       operationId: getSupplier
       tags: [Поставщики]
-      summary: Получить контакты, склад и отзывы поставщика
+      summary: Получить контакты, склад, отзывы и документы поставщика
       parameters:
         - $ref: '#/components/parameters/ID'
       responses:
@@ -128,6 +128,27 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Supplier'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/v1/suppliers/{id}/documents/{documentId}:
+    get:
+      operationId: viewSupplierDocument
+      tags: [Поставщики]
+      summary: Открыть печатный образец документа демопоставщика
+      description: Доступны только документы из profile.documents конкретного демопоставщика. Образец сертификата относится к offerId, указанному в карточке документа.
+      parameters:
+        - $ref: '#/components/parameters/ID'
+        - name: documentId
+          in: path
+          required: true
+          schema: {type: string}
+          example: quality
+      responses:
+        '200':
+          description: HTML-образец с пометкой о демонстрационных данных, наименованием поставщика и областью применения.
+          content:
+            text/html:
+              schema: {type: string}
         '404': {$ref: '#/components/responses/NotFound'}
         '500': {$ref: '#/components/responses/InternalError'}
   /api/v1/purchases:
@@ -672,6 +693,11 @@ components:
       required: [demo, warehouseCity, warehouseAddress, dispatchDays, reviews]
       properties:
         demo: {type: boolean, description: Признак вымышленного поставщика и демонстрационных отзывов.}
+        documents:
+          type: array
+          description: Опубликованные образцы. Поле может отсутствовать, в том числе в старых снимках закупок. Отсутствие сведений означает, что сервис не располагает документами поставщика.
+          items:
+            $ref: '#/components/schemas/SupplierDocument'
         warehouseCity: {type: string, description: ID города склада из справочника.}
         warehouseAddress: {type: string}
         dispatchDays: {type: integer, minimum: 0, description: Срок подготовки на складе в днях.}
@@ -684,6 +710,16 @@ components:
               author: {type: string}
               rating: {type: integer, minimum: 1, maximum: 5}
               text: {type: string}
+    SupplierDocument:
+      type: object
+      required: [id, kind, title, description]
+      properties:
+        id: {type: string, description: Идентификатор документа внутри профиля поставщика.}
+        kind: {type: string, enum: [certificate, terms]}
+        title: {type: string}
+        description: {type: string}
+        offerId: {type: string, description: Ограничивает действие конкретным предложением. Без поля документ относится ко всему ассортименту.}
+        product: {type: string, description: Наименование товара для offerId.}
     Error:
       type: object
       required: [error]

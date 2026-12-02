@@ -21,6 +21,7 @@ type offerStore interface {
 }
 
 func registerOffers(mux *http.ServeMux, store offerStore) {
+	registerSupplierDocuments(mux, store)
 	mux.HandleFunc("GET /api/v1/offers", func(w http.ResponseWriter, r *http.Request) {
 		search, err := parseSearch(r.URL.RawQuery)
 		if err != nil {

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{.Document.Title}} · {{.Supplier.Name}} · Goulash</title>
+  <style>
+    :root { color-scheme: light dark; --page:#f6f7f2; --paper:#fff; --ink:#1b3028; --muted:#52645b; --line:#d6ded1; --accent:#275b43; }
+    @media (prefers-color-scheme: dark) { :root { --page:#121a16; --paper:#1d2922; --ink:#e7f0e9; --muted:#afc3b4; --line:#3a5142; --accent:#a9dbb9; } }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--page); color:var(--ink); font:1rem/1.6 system-ui,sans-serif; }
+    main { max-width:42rem; margin:clamp(1rem,6vw,4rem) auto; padding:0 1rem; }
+    article { padding:clamp(1.25rem,5vw,3rem); background:var(--paper); border:1px solid var(--line); border-radius:1rem; }
+    small,dt { color:var(--muted); } small { font-weight:650; }
+    h1 { margin:.25rem 0 1.5rem; font-size:clamp(1.6rem,6vw,2.4rem); line-height:1.15; }
+    dd { margin:0 0 .75rem; font-weight:550; overflow-wrap:anywhere; }
+    .note { border-top:1px solid var(--line); padding-top:1rem; color:var(--muted); margin-bottom:0; }
+    a { color:var(--accent); display:inline-block; padding:.75rem 0; }
+    @media print { :root { color-scheme:light; --page:white; --paper:white; --ink:black; --muted:#333; --line:#999; } main { margin:0; max-width:none; } article { border:0; } nav { display:none; } }
+  </style>
+</head>
+<body>
+  <main>
+    <article>
+      <small>Демонстрационный образец</small>
+      <h1>{{.Document.Title}}</h1>
+      <dl>
+        <dt>Поставщик</dt><dd>{{.Supplier.Name}}</dd>
+        <dt>Область применения</dt><dd>{{if .Document.Product}}{{.Document.Product}}{{else}}Весь ассортимент поставщика{{end}}</dd>
+        <dt>Склад отгрузки</dt><dd>{{.Supplier.Profile.WarehouseAddress}}</dd>
+      </dl>
+      <p>{{.Document.Description}}</p>
+      <p class="note">Образец подготовлен для демонстрации сервиса Goulash. Для реальной закупки запросите у поставщика действующие документы на конкретную продукцию и партию.</p>
+    </article>
+    <nav aria-label="Навигация по документу"><a href="/#supplier/{{.Supplier.ID}}">Вернуться в профиль поставщика</a></nav>
+  </main>
+</body>
+</html>

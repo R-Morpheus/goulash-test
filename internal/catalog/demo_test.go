@@ -122,3 +122,28 @@ func TestRegionalDemoAssortmentsAndPagination(t *testing.T) {
 		t.Fatalf("end of catalog: %d entries, %v, %v", len(rows), next, err)
 	}
 }
+
+func TestDemoDocumentsAreScopedToSeededOffers(t *testing.T) {
+	ctx, s := testStore(t)
+	for range 2 {
+		if err := s.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"demo-volna", "demo-market-mos-grain"} {
+		supplier, err := s.GetSupplier(ctx, id)
+		if err != nil || supplier.Profile == nil || len(supplier.Profile.Documents) != 2 {
+			t.Fatalf("documents for %s: %+v, %v", id, supplier.Profile, err)
+		}
+		cert, terms := supplier.Profile.Documents[0], supplier.Profile.Documents[1]
+		offer, err := s.GetOffer(ctx, cert.OfferID)
+		if err != nil || offer.SupplierID != id || offer.Name != cert.Product || cert.ID != "quality" || cert.Kind != "certificate" ||
+			cert.Description == "" || terms.ID != "acceptance" || terms.Kind != "terms" || terms.OfferID != "" {
+			t.Fatalf("incorrect scope for %s: %+v, %v", id, supplier.Profile.Documents, err)
+		}
+	}
+	empty, err := s.GetSupplier(ctx, "demo-neva-baza")
+	if err != nil || empty.Profile == nil || len(empty.Profile.Documents) != 0 {
+		t.Fatalf("seller without publications: %+v, %v", empty.Profile, err)
+	}
+}
