@@ -4,6 +4,7 @@ import { Modal } from '../ui/Modal'
 import { Contact, deliveryTerms, Sources, terms, total } from './offerDetails'
 import { FavoriteButton } from '../favorites/FavoriteButton'
 import { favoriteOffer, favoriteSupplier } from '../favorites/favorites'
+import { SupplierDocuments } from '../suppliers/SupplierDocuments'
 import './dialogs.css'
 
 export function OfferDialog({ entry, onClose, onSave }: { entry: Entry; onClose: () => void; onSave?: () => void }) {
@@ -33,6 +34,9 @@ export function OfferDialog({ entry, onClose, onSave }: { entry: Entry; onClose:
           <dl className="om-dl">{[...deliveryTerms, ...terms].map(term => (
             <div key={term.label}><dt>{term.label}</dt><dd>{term.value(entry)}</dd></div>
           ))}</dl>
+        </section>
+        <section className="om-section"><h3>Документы и сертификаты</h3>
+          <SupplierDocuments supplier={entry.supplier} offerId={offer.id} />
         </section>
         <section className="om-section"><h3>Источники</h3><Sources entry={entry} /></section>
       </div>

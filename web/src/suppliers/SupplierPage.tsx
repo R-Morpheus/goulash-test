@@ -8,6 +8,7 @@ import { cityOptions, cityLabel, resolveDestination } from '../location/destinat
 import { ratingLabel, rub, supplierReputation, unitLabel, type Entry, type Offer, type SearchContext, type Supplier } from '../offers/model';
 import { FavoriteButton } from '../favorites/FavoriteButton';
 import { favoriteSupplier } from '../favorites/favorites';
+import { SupplierDocuments } from './SupplierDocuments';
 import './supplier.css';
 
 type Props = { id: string; preferredCity: string; routeCity: string | null; cityChange: number; onSave: (entry: Entry, context: SearchContext) => void };
@@ -135,6 +136,10 @@ export function SupplierPage({ id, preferredCity, routeCity, cityChange, onSave 
         <div><strong>{review.author}</strong><span aria-label={review.rating + ' из 5'}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span></div>
         <p>{review.text}</p></li>)}</ul> : <p className="pu-muted">Пока нет отзывов о поставщике.</p>}
     </section></div>
+    <section className="seller-panel" aria-labelledby="seller-documents">
+      <h2 id="seller-documents">Документы и сертификаты</h2>
+      <SupplierDocuments supplier={supplier} />
+    </section>
     {profile?.demo && offers.length > 0 && <ShippingEstimate id={id} offers={offers} initialCity={initialCity} cityChange={cityChange} />}
     {detail && <OfferDialog entry={{ supplier, offer: detail }} onClose={() => setDetail(null)}
       onSave={() => { setDetail(null); onSave({ supplier, offer: detail }, { query: detail.name, destination: initialCity }); }} />}

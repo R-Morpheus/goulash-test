@@ -4,6 +4,7 @@ import { rub, supplierName, type Entry } from './model'
 import { SelectMenu } from '../ui/SelectMenu'
 import { Modal } from '../ui/Modal'
 import { Contact, deliveryTerms, rating, reliability, Reputation, sources, Sources, terms, total, type Term } from './offerDetails'
+import { documentSummary } from '../suppliers/SupplierDocuments'
 import './dialogs.css'
 
 function different(values: string[]) { return new Set(values).size > 1 }
@@ -71,6 +72,7 @@ function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, onRemov
     ...deliveryTerms,
     { label: 'Рейтинг', value: rating },
     { label: 'Надёжность', value: reliability, render: entry => <Reputation entry={entry} /> },
+    { label: 'Документы на товар', value: documentSummary },
     { label: 'Почта', value: entry => entry.supplier?.contactEmail ?? '', render: entry => <Contact entry={entry} /> },
     ...terms,
   ]

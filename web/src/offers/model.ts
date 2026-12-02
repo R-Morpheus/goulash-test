@@ -47,7 +47,17 @@ export interface Offer {
   quoteReason?: string;
 }
 
+export interface SupplierDocument {
+  id: string;
+  kind: 'certificate' | 'terms';
+  title: string;
+  description: string;
+  offerId?: string;
+  product?: string;
+}
+
 export interface SupplierProfile {
+  documents?: SupplierDocument[];
   demo: boolean;
   warehouseCity: string;
   warehouseAddress: string;
