@@ -8,3 +8,4 @@
 .comparison-empty p { max-width: 46ch; margin: 0; color: var(--muted); line-height: 1.5; }
 .comparison-empty a { margin-top: .5rem; text-decoration: none; }
 .comparison-sheet { overflow: clip; }
+.comparison-sheet .om-table-scroll { overscroll-behavior-y: auto; }
