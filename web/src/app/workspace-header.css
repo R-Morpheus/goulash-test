@@ -2,6 +2,7 @@
   position: sticky;
   top: 0;
   z-index: 4;
+  animation: none;
 }
 
 .workspace-header[data-docked] {
@@ -84,8 +85,8 @@
 #root:has(.workspace-header[data-moving]) { overflow-anchor: none; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .workspace-header[data-moving] ~ .workspace, .workspace-header[data-moving] ~ .site-footer .footer-inner {
-    transition: margin-inline-start 200ms cubic-bezier(.25,.65,.35,1);
+  .workspace-header[data-interactive-motion] ~ .workspace, .workspace-header[data-interactive-motion] ~ .site-footer .footer-inner {
+    transition: margin-inline-start 165ms cubic-bezier(.35,0,.3,1);
   }
 }
 @media (max-width: 940px) {
@@ -93,7 +94,10 @@
 }
 @media (max-width: 740px) {
   .workspace-header ~ .workspace, .workspace-header ~ .site-footer .footer-inner { --page-gutter: 16px; }
-  .workspace-header:not([data-docked]) ~ .workspace .results-toolbar { top: var(--header-height); }
+  .workspace-header[data-top-open] ~ .workspace .results-toolbar { top: var(--header-height); }
+  @media (prefers-reduced-motion: no-preference) {
+    .workspace-header[data-interactive-motion] ~ .workspace .results-toolbar { transition: top 145ms cubic-bezier(.35,0,.3,1); }
+  }
 }
 @media (max-width: 450px) {
   .workspace-header ~ .workspace, .workspace-header ~ .site-footer .footer-inner { --page-gutter: 12px; }

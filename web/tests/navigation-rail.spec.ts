@@ -39,66 +39,115 @@ for (const width of [320, 1280]) {
   });
 }
 
-test('панель скользит вдоль левого края, карточки меняют ширину вместе с ней', async ({ page }) => {
+test('меню меняет край за пределами экрана, карточки плавно уступают место', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/?q=#catalog');
-  const firstCard = page.getByRole('article').first();
-  await expect(firstCard).toBeVisible();
+  await expect(page.getByRole('article').first()).toBeVisible();
 
   for (const [direction, offset] of [['down', 1650], ['up', 1380]] as const) {
-    const frames = await page.evaluate((offset) => {
+    const phases = await page.evaluate(({ direction, offset }) => {
       const header = document.querySelector<HTMLElement>('.workspace-header')!;
       const menu = header.querySelector<HTMLElement>('.header-inner')!;
       const workspace = document.querySelector<HTMLElement>('.workspace')!;
       const card = workspace.querySelector('article')!;
-      return new Promise<{ left: number; top: number; width: number }[]>((resolve, reject) => {
+      type Sample = { x: number; y: number; right: number; bottom: number; width: number };
+      const phases: { rail: boolean; frames: Sample[] }[] = [];
+      return new Promise<typeof phases>((resolve, reject) => {
         const observer = new MutationObserver(() => {
-          if (!header.hasAttribute('data-moving')) return;
-          observer.disconnect();
-          // Sample the browser's real layout at known points on both timelines.
-          const slide = menu.getAnimations()[0];
-          const gutter = workspace.getAnimations().find(a => a instanceof CSSTransition);
-          if (!slide || !gutter) return reject(new Error('Missing rail or content transition'));
-          const animations = [slide, gutter];
-          animations.forEach(animation => animation.pause());
-          const frames = [0, .45, .95].map(fraction => {
-            for (const animation of animations) {
-              animation.currentTime = Number(animation.effect!.getTiming().duration) * fraction;
-            }
-            const { x: left, y: top } = menu.getBoundingClientRect();
-            return { left, top, width: card.getBoundingClientRect().width };
+          if (!header.hasAttribute('data-moving')) {
+            if (phases.length === 2) { observer.disconnect(); resolve(phases); }
+            return;
+          }
+          const rail = header.hasAttribute('data-docked');
+          if (phases.at(-1)?.rail === rail) return;
+          const surface = rail ? menu : header;
+          const slide = surface.getAnimations().find(animation => !(animation instanceof CSSAnimation));
+          const gutter = workspace.getAnimations().find(animation => animation instanceof CSSTransition
+            && animation.transitionProperty.startsWith('margin'));
+          if (!slide || (rail && !gutter)) {
+            observer.disconnect();
+            reject(new Error('Missing header, rail or content transition'));
+            return;
+          }
+
+          // Step each phase explicitly so the assertions also hold on slower CI workers.
+          const entering = (direction === 'down') === rail;
+          slide.pause();
+          gutter?.pause();
+          const frames = [0, .5, 1].map(fraction => {
+            slide.currentTime = Number(slide.effect!.getTiming().duration) * (entering ? fraction : 1 - fraction);
+            if (gutter) gutter.currentTime = Number(gutter.effect!.getTiming().duration) * fraction;
+            const { x, y, right, bottom } = surface.getBoundingClientRect();
+            return { x, y, right, bottom, width: card.getBoundingClientRect().width };
           });
-          animations.forEach(animation => animation.finish());
-          resolve(frames);
+          phases.push({ rail, frames });
+          gutter?.finish();
+          slide.finish();
         });
         observer.observe(header, { attributes: true });
         window.scrollTo(0, offset);
       });
-    }, offset);
-    const [start, middle, end] = frames;
-    expect(Math.abs(start.top - end.top)).toBeLessThan(1);
-    if (direction === 'down') {
-      expect(start.left).toBeLessThan(0);
-      expect(start.left).toBeLessThan(middle.left);
-      expect(middle.left).toBeLessThan(end.left);
-      expect(start.width).toBeGreaterThan(middle.width);
-      expect(middle.width).toBeGreaterThan(end.width);
-    } else {
-      expect(start.left).toBeGreaterThan(middle.left);
-      expect(middle.left).toBeGreaterThan(end.left);
-      expect(end.left).toBeLessThan(0);
-      expect(start.width).toBeLessThan(middle.width);
-      expect(middle.width).toBeLessThan(end.width);
-    }
+    }, { direction, offset });
+    const down = direction === 'down';
+    expect(phases.map(phase => phase.rail)).toEqual([!down, down]);
+    const [bar, rail] = down ? phases : [...phases].reverse();
+    const [barHidden, barMiddle, barShown] = down ? [...bar.frames].reverse() : bar.frames;
+    expect(barHidden.bottom).toBeLessThanOrEqual(1);
+    expect(barMiddle.y).toBeGreaterThan(barHidden.y);
+    expect(barMiddle.y).toBeLessThan(barShown.y);
+    expect(Math.abs(barShown.y)).toBeLessThan(1);
+    const [railHidden, railMiddle, railShown] = down ? rail.frames : [...rail.frames].reverse();
+    expect(railHidden.right).toBeLessThanOrEqual(1);
+    expect(railMiddle.x).toBeGreaterThan(railHidden.x);
+    expect(railMiddle.x).toBeLessThan(railShown.x);
+    expect(Math.abs(railShown.y - railHidden.y)).toBeLessThan(1);
+    expect(railMiddle.width).toBeGreaterThan(railShown.width);
+    expect(railMiddle.width).toBeLessThan(railHidden.width);
+    expect(Math.abs(bar.frames[1].width - railHidden.width)).toBeLessThan(1);
   }
 
   const header = page.getByRole('banner');
-  await expect(header).not.toHaveAttribute('data-docked');
   await expect(header.getByRole('link', { name: 'Каталог', exact: true })).toBeInViewport();
-  const toolbar = await page.locator('.results-toolbar').boundingBox();
-  const top = await header.boundingBox();
-  expect(toolbar!.y).toBeGreaterThanOrEqual(top!.y + top!.height - 1);
+  await expect.poll(async () => {
+    const toolbar = await page.locator('.results-toolbar').boundingBox();
+    const top = await header.boundingBox();
+    return toolbar!.y - (top!.y + top!.height);
+  }).toBeGreaterThanOrEqual(-1);
+});
+
+test('смена направления в середине перехода разворачивает текущее движение и сохраняет фокус', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?q=#catalog');
+  const header = page.getByRole('banner');
+  const catalog = header.getByRole('link', { name: 'Каталог', exact: true });
+  await expect(page.getByRole('article').first()).toBeVisible();
+  await catalog.focus();
+
+  const reversedInPlace = await header.evaluate(node => new Promise<boolean>(resolve => {
+    let leaving: Animation | undefined;
+    const observer = new MutationObserver(() => {
+      if (!node.hasAttribute('data-moving')) return;
+      const active = node.getAnimations().find(animation => !(animation instanceof CSSAnimation));
+      if (!leaving && active) {
+        leaving = active;
+        leaving.pause();
+        leaving.currentTime = Number(leaving.effect!.getTiming().duration) / 2;
+        window.scrollTo(0, 900);
+      } else if (node.hasAttribute('data-top-open')) {
+        observer.disconnect();
+        resolve(active === leaving && !node.hasAttribute('data-docked'));
+      }
+    });
+    observer.observe(node, { attributes: true });
+    window.scrollTo(0, 1100);
+  }));
+  expect(reversedInPlace).toBe(true);
+  await expect(header).not.toHaveAttribute('data-moving');
+  await expect(catalog).toBeFocused();
+  await expect(catalog).toBeInViewport();
+  await expect.poll(() => header.evaluate(node => node.getBoundingClientRect().top)).toBe(0);
 });
 
 test('малые колебания прокрутки сохраняют режим, сокращённое движение работает без анимации', async ({ page }) => {
