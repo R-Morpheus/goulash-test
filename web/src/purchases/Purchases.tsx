@@ -82,7 +82,7 @@ function PurchasePage({ id, onOpen }: { id: string; onOpen: (id: string | null) 
       {(data || error) && <PageTourButton page="purchase" />}
     </div>
     {!data ? <Loading error={error} retry={retry} /> : <>
-      <div className="pu-title"><div><h1>{data.name}</h1>
+      <div className="pu-title pu-detail-title"><div><h1>{data.name}</h1>
         <p>{[contextSummary(data), candidateCount(data.candidateCount)].filter(Boolean).join(' · ')}</p>
       </div><div className="pu-actions">
         <button type="button" className="pu-btn pu-primary" disabled={data.candidates.length < 2}
