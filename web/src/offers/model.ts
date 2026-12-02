@@ -120,16 +120,20 @@ export const units: { value: Unit; label: string }[] = [
   { value: 'pcs', label: 'Штуки' }, { value: 'pack-50g', label: 'Уп. 50 г' },
 ];
 
+const reputationLevels = {
+  unrated: { label: 'Нет оценок', summary: 'Для оценки надёжности пока нет отзывов.' },
+  limited: { label: 'Мало отзывов', summary: 'Для вывода о надёжности нужны хотя бы три отзыва.' },
+  reliable: { label: 'Надёжный', summary: 'Средняя оценка от 4,5 из 5 по трём или более отзывам.' },
+  concerns: { label: 'Есть замечания', summary: 'Средняя оценка от 3,5 до 4,5. Посмотрите, какие условия отмечали покупатели.' },
+  risk: { label: 'Повышенный риск', summary: 'Средняя оценка ниже 3,5. Ознакомьтесь с замечаниями покупателей.' },
+} as const;
+
 export function supplierReputation(supplier: Supplier | null) {
   const reviews = supplier?.profile?.reviews ?? [];
-  if (!reviews.length) return { rating: null, count: 0, label: 'Нет оценок', summary: 'Для оценки надёжности пока нет отзывов.' };
-  const rating = reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length;
-  const label = reviews.length < 3 ? 'Мало отзывов' : rating >= 4.5 ? 'Надёжный' : rating >= 3.5 ? 'Есть замечания' : 'Повышенный риск';
-  const summary = reviews.length < 3 ? 'Для вывода о надёжности нужны хотя бы три отзыва.'
-    : rating >= 4.5 ? 'Средняя оценка от 4,5 из 5 по трём или более отзывам.'
-    : rating >= 3.5 ? 'Средняя оценка от 3,5 до 4,5. Посмотрите, какие условия отмечали покупатели.'
-    : 'Средняя оценка ниже 3,5. Ознакомьтесь с замечаниями покупателей.';
-  return { rating, count: reviews.length, label, summary };
+  const count = reviews.length;
+  const rating = count ? reviews.reduce((sum, review) => sum + review.rating, 0) / count : null;
+  const level = rating === null ? 'unrated' : count < 3 ? 'limited' : rating >= 4.5 ? 'reliable' : rating >= 3.5 ? 'concerns' : 'risk';
+  return { rating, count, level, ...reputationLevels[level] };
 }
 
 export const ratingLabel = (rating: number) => rating.toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });

@@ -49,11 +49,17 @@ it('formats minor units and displays source information even without a supplier 
 })
 
 it.each([
-  [[], 'Нет оценок', null], [[5, 5], 'Мало отзывов', 5], [[5, 5, 4], 'Надёжный', 14 / 3],
-  [[4, 4, 3], 'Есть замечания', 11 / 3], [[3, 3, 3], 'Повышенный риск', 3],
-] as const)('uses the number of reviews and unrounded average (%j)', (ratings, label, rating) => {
+  [[], 'unrated', 'Нет оценок', null],
+  [[5, 5], 'limited', 'Мало отзывов', 5],
+  [[1, 1], 'limited', 'Мало отзывов', 1],
+  [[5, 5, 4], 'reliable', 'Надёжный', 14 / 3],
+  [[4, 5, 4, 5], 'reliable', 'Надёжный', 4.5],
+  [[3, 4, 3, 4], 'concerns', 'Есть замечания', 3.5],
+  [[4, 4, 3], 'concerns', 'Есть замечания', 11 / 3],
+  [[3, 3, 3], 'risk', 'Повышенный риск', 3],
+] as const)('uses the number of reviews and unrounded average (%j)', (ratings, level, label, rating) => {
   const reviews = ratings.map(value => ({ author: 'Закупщик', rating: value, text: '' }))
   expect(supplierReputation({ ...supplier, profile: { warehouseCity: 'kazan', warehouseAddress: '', demo: true, dispatchDays: 2, reviews } }))
-    .toMatchObject({ label, count: ratings.length, rating })
+    .toMatchObject({ level, label, count: ratings.length, rating })
   if (rating === 14 / 3) expect(ratingLabel(rating)).toBe('4,7')
 })

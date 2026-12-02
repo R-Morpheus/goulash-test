@@ -1,5 +1,39 @@
-.seller-score { position: relative; display: inline-flex; }
-.seller-score button { display: flex; align-items: center; color: var(--green); font-size: .84rem; padding: 4px 1px; gap: 4px; }
-.seller-score svg:first-child { color: var(--warm-text); }
+.seller-score { position: relative; display: inline-flex; max-width: 100%; }
+.seller-score button, .om-reputation summary {
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: 999px;
+  padding: 0;
+  cursor: pointer;
+}
+.om-reputation summary::-webkit-details-marker { display: none; }
+.reputation-badge {
+  --badge-bg: var(--surface-subtle);
+  --badge-ink: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-height: 26px;
+  padding: .18rem .55rem;
+  border: 1px solid currentColor;
+  border-color: color-mix(in srgb, var(--badge-ink) 32%, var(--badge-bg));
+  border-radius: 999px;
+  background: var(--badge-bg);
+  color: var(--badge-ink);
+  font-size: .81rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: start;
+}
+.reputation-badge[data-level=reliable] { --badge-bg: var(--surface-accent); --badge-ink: var(--green); }
+.reputation-badge[data-level=limited] { --badge-bg: #fff3bb; --badge-ink: #705600; }
+.reputation-badge[data-level=concerns] { --badge-bg: #ffebd8; --badge-ink: #873e10; }
+.reputation-badge[data-level=risk] { --badge-bg: var(--danger-surface); --badge-ink: var(--danger-text); }
+:root[data-theme=dark] .reputation-badge[data-level=limited] { --badge-bg: #423b20; --badge-ink: #efda83; }
+:root[data-theme=dark] .reputation-badge[data-level=concerns] { --badge-bg: #4a3123; --badge-ink: #ffba81; }
+.reputation-badge svg, .reputation-dot { flex: none; }
+.reputation-dot { width: .44rem; height: .44rem; border-radius: 50%; background: currentColor; }
+.seller-score button:hover .reputation-badge, .om-reputation summary:hover .reputation-badge { border-color: currentColor; }
+.om-reputation[open] .reputation-chevron { transform: rotate(180deg); }
 .score-hint { display: none; position: absolute; left: 0; bottom: calc(100% + 5px); width: min(185px,65vw); padding: 10px; background: var(--tooltip); color: var(--on-tooltip); font-size: .86rem; line-height: 1.45; border-radius: 8px; z-index: 4; }
 .seller-score:hover .score-hint, .seller-score:focus-within .score-hint, .seller-score[data-pinned=true] .score-hint { display: block; }

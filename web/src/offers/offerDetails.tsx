@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, ExternalLink, Mail } from 'lucide-react'
+import { ReputationBadge } from './Reputation'
 import { cityLabel } from '../location/destinations'
 import { formatDate, rub, supplierReputation, unitLabel, type Entry, type Offer } from './model'
 
@@ -122,8 +123,11 @@ export function reliability(entry: Entry) {
 }
 
 export function Reputation({ entry }: { entry: Entry }) {
-  const { label, summary } = supplierReputation(entry.supplier)
-  return <details className="om-reputation"><summary>{label}</summary><p>{summary}</p></details>
+  const score = supplierReputation(entry.supplier)
+  return <details className="om-reputation">
+    <summary><ReputationBadge score={score} inComparison /></summary>
+    <p>{score.summary}</p>
+  </details>
 }
 
 export type Term = { label: string; value: (entry: Entry) => string }

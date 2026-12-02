@@ -131,7 +131,12 @@ test('замена в сохранённом сравнении пересчит
     await dialog.getByRole('option', { name: /Невский припас.*Вода/ }).click();
     await expect(dialog.getByRole('columnheader', { name: /Невский припас/ })).toContainText('Текущий каталог');
     await expect(dialog.getByRole('columnheader', { name: /Белый амбар/ })).toHaveCount(0);
-    await expect(comparisonRow(dialog, 'Надёжность')).toContainText('Повышенный риск');
+    const risk = comparisonRow(dialog, 'Надёжность').locator('details').filter({ hasText: 'Повышенный риск' });
+    await expect(risk.locator('.reputation-badge')).toHaveAttribute('data-level', 'risk');
+    await risk.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(risk.locator('p')).toBeVisible();
+    await expect(risk.locator('p')).toContainText('Средняя оценка ниже 3,5');
     const costs = await waterQuote(api, 'moscow');
     await expect(comparisonRow(dialog, 'Сумма с доставкой')).toContainText(costs.total);
     await page.keyboard.press('Escape');
