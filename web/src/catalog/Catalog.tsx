@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { Check, Columns3, LayoutGrid, List, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react';
 import { useCatalogResults } from './useCatalogResults';
+import { readResultPreferences, ResultControls } from './ResultControls';
 import { rememberSearch } from './recentSearches';
 import { Recommendations } from './Recommendations';
 import { useRecommendations } from './useRecommendations';
@@ -35,13 +36,14 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
   const [draft, setDraft] = useState(applied);
   const selected = selection.ids;
   const [view, setView] = useState(savedView);
+  const [preferences, setPreferences] = useState(readResultPreferences);
   const [openOffer, setOpenOffer] = useState<{ query: string; entry: Entry } | null>(null);
   const [comparing, setComparing] = useState(false);
   const lastCityChange = useRef(cityChange);
   const destination = applied.destination ?? preferredCity;
   const query = queryString({ ...applied, destination });
   const urlQuery = queryString(applied);
-  const { result, loadMore, retry } = useCatalogResults(query);
+  const { result, visibleEntries, hasMore, loadMore, retry } = useCatalogResults(query, preferences);
   const recommendationQuery = !comparisonPage && (applied.q.trim() || applied.category) ? query : null;
   const recommendations = useRecommendations(recommendationQuery);
 
@@ -133,7 +135,7 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
   const openDetails = (entry: Entry) => setOpenOffer({ query, entry });
   const compared = selected.flatMap(id => entries.filter(item => item.offer.id === id));
   const supplierIds = new Set<string>();
-  const distinctOffers = entries.filter(({ offer }) => {
+  const distinctOffers = visibleEntries.filter(({ offer }) => {
     if (supplierIds.has(offer.supplierId)) return false;
     supplierIds.add(offer.supplierId);
     return true;
@@ -165,7 +167,7 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
   if (comparisonPage) {
     const failed = result?.failed || result?.paging === 'failed';
     const state = !selected.length ? 'empty' : compared.length === selected.length ? 'ready' : failed ? 'failed' : 'loading';
-    return <ComparisonPage {...table} state={state} retry={result?.paging === 'failed' ? loadMore : retry} />;
+    return <ComparisonPage {...table} state={state} retry={result?.paging === 'failed' ? () => void loadMore() : retry} />;
   }
 
   return (
@@ -209,7 +211,7 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
       <section className="results-section" aria-labelledby="results-title" aria-busy={!result}>
         <div className="results-toolbar">
           <div className="results-heading"><h2 id="results-title">Предложения</h2>
-            {result && !result.failed && <span className="result-count" aria-label={`Показано: ${entries.length}`}>{entries.length}{result.nextOffset ? '+' : ''}</span>}
+            {result && !result.failed && <span className="result-count" aria-label={`Показано: ${visibleEntries.length}`}>{visibleEntries.length}{hasMore ? '+' : ''}</span>}
           </div>
           <div className="catalog-view" role="group" aria-label="Вид предложений">
             <button type="button" aria-label="Карточки" title="Карточки" aria-pressed={view === 'grid'} onClick={() => changeView('grid')}>
@@ -230,24 +232,26 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
             </button>
           </div>
         </div>
-        <span className="sr-only" role="status">{!result ? 'Идёт поиск' : result.failed ? 'Ошибка загрузки' : `Показано предложений: ${entries.length}`}</span>
+        <ResultControls value={preferences} onChange={setPreferences} />
+        <span className="sr-only" role="status">{!result ? 'Идёт поиск' : result.failed ? 'Ошибка загрузки' : `Показано предложений: ${visibleEntries.length}`}</span>
         {!result ? (
           <div className="catalog-state"><LoaderCircle size={26} aria-hidden="true" /><p>Ищем предложения…</p></div>
         ) : result.failed ? (
           <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Не удалось загрузить каталог</h3>
             <button type="button" className="details-button" onClick={retry}>Повторить поиск</button></div>
-        ) : entries.length ? (
-          <div className="offers-grid" data-view={view}>{entries.map(entry =>
+        ) : visibleEntries.length ? (
+          <div className="offers-grid" data-view={view}>{visibleEntries.map(entry =>
             <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} limitReached={selected.length >= 10 && !compared.some(item => item.offer.supplierId === entry.offer.supplierId)}
-              recommended={recommendedOffers.has(entry.offer.id)} onToggle={() => toggle(entry)} onDetails={() => openDetails(entry)} onSave={() => save(entry)} />)}</div>
+              recommended={recommendedOffers.has(entry.offer.id)} showPriceDate={preferences.sort === 'recent'}
+              onToggle={() => toggle(entry)} onDetails={() => openDetails(entry)} onSave={() => save(entry)} />)}</div>
         ) : (
           <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Предложений не найдено</h3>
             <p>Попробуйте другое название товара или посмотрите предложения по всем направлениям.</p>
             <button type="button" className="details-button" onClick={() => apply(allProducts)}>Все продукты</button></div>
         )}
-        {result?.nextOffset && <div className="catalog-pagination">
+        {result && hasMore && <div className="catalog-pagination">
           {result.paging === 'failed' && <p role="alert">Не удалось загрузить следующую страницу.</p>}
-          <button type="button" className="details-button" disabled={result.paging === 'loading'} onClick={loadMore}>
+          <button type="button" className="details-button" disabled={result.paging === 'loading'} onClick={() => void loadMore(true)}>
             {result.paging === 'loading' ? 'Загружаем…' : result.paging === 'failed' ? 'Повторить загрузку' : 'Показать ещё'}
           </button>
         </div>}

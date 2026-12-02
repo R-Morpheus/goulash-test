@@ -57,6 +57,7 @@ export interface SupplierDocument {
 }
 
 export interface SupplierProfile {
+  orderCount?: number | null;
   documents?: SupplierDocument[];
   demo: boolean;
   warehouseCity: string;

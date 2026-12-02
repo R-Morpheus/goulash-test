@@ -1,4 +1,4 @@
-import { ShoppingCart, CalendarDays, ExternalLink, ListChecks, MapPin, Truck } from 'lucide-react';
+import { ShoppingCart, CalendarDays, ExternalLink, ListChecks, MapPin, PackageCheck, Truck } from 'lucide-react';
 import { cityLabel } from '../location/destinations';
 import { formatDate, rub, supplierName, unitLabel, type Entry } from '../offers/model';
 import { Reputation } from '../offers/Reputation';
@@ -6,8 +6,8 @@ import { FavoriteButton } from '../favorites/FavoriteButton';
 import { favoriteOffer } from '../favorites/favorites';
 import './cards.css';
 
-export function OfferCard({ entry, checked, limitReached, recommended, onToggle, onDetails, onSave }: {
-  entry: Entry; checked: boolean; limitReached: boolean; recommended: boolean; onToggle: () => void; onDetails: () => void; onSave: () => void;
+export function OfferCard({ entry, checked, limitReached, recommended, showPriceDate, onToggle, onDetails, onSave }: {
+  entry: Entry; checked: boolean; limitReached: boolean; recommended: boolean; showPriceDate: boolean; onToggle: () => void; onDetails: () => void; onSave: () => void;
 }) {
   const { offer, supplier } = entry;
   const name = supplierName(entry);
@@ -44,6 +44,7 @@ export function OfferCard({ entry, checked, limitReached, recommended, onToggle,
         {recommended && <span className="recommendation-badge" title="Рекомендовано для текущего запроса"><ListChecks size={14} aria-hidden />В подборке</span>}
         <span className="warehouse-line"><MapPin size={15} aria-hidden />{supplier?.profile?.warehouseCity ? 'Склад · ' + cityLabel(supplier.profile.warehouseCity) : 'Склад уточняется'}</span>
         <Reputation supplier={supplier} />
+        <span className="card-orders"><PackageCheck size={15} aria-hidden />Заказов: {supplier?.profile?.orderCount?.toLocaleString('ru-RU') ?? 'нет данных'}</span>
       </div>
       <div className="delivery-line"><Truck size={16} aria-hidden />
         {offer.delivery ? 'Доставка · ' + cityLabel(offer.delivery.toCity) + ' · ≈ ' + rub(offer.delivery.costKopecks) + ' · ' + offer.delivery.minDays + '–' + offer.delivery.maxDays + ' дн.'
@@ -51,6 +52,7 @@ export function OfferCard({ entry, checked, limitReached, recommended, onToggle,
       </div>
       <div className="card-footer">
         <div className="source-meta">
+          {showPriceDate && <span className="checked-date"><CalendarDays size={13} aria-hidden />{offer.priceListDate ? 'Прайс от ' + formatDate(offer.priceListDate) : 'Дата прайса не указана'}</span>}
           {supplier?.profile?.demo ? <span className="demo-label">Демо</span> : <>
             <a className="offer-source" href={offer.sourceUrl} target="_blank" rel="noreferrer">Источник <ExternalLink size={13} aria-hidden="true" /></a>
             <span className="checked-date"><CalendarDays size={13} aria-hidden="true" /> Проверено {formatDate(offer.checkedAt)}</span>

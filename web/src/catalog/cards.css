@@ -69,3 +69,16 @@
   .offers-grid[data-view=list] .card-footer { justify-content: flex-start; margin-top: .25rem; }
   .offers-grid[data-view=list] :is(.card-actions, .source-meta) { justify-content: flex-start; }
 }
+
+.card-orders { display: inline-flex; align-items: center; gap: .35rem; }
+.result-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem 1rem; margin-bottom: 1rem; }
+.result-controls > div { display: grid; gap: .3rem; min-width: 0; }
+.result-controls > div > span { color: var(--muted); font-size: .82rem; font-weight: 550; }
+.result-controls .select-menu > button { min-height: 36px; font-size: .88rem; }
+.result-controls > div:first-child { width: 13rem; }
+.result-controls > div:last-child { width: 7rem; }
+@media (max-width: 620px) {
+  .result-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .result-controls > div:first-child, .result-controls > div:last-child { width: 100%; }
+  .result-controls .select-menu > button { min-height: 42px; }
+}
