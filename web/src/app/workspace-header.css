@@ -70,12 +70,34 @@
 .workspace-header[data-docked] .nav-count { position: absolute; top: -1px; right: -2px; padding: 0 3px; font-size: .62rem; }
 .workspace-header[data-docked] .top-nav a:hover { background: var(--surface-hover); }
 
-.workspace-header[data-docked] ~ .workspace, .workspace-header[data-docked] ~ .site-footer .footer-inner {
+.workspace-header ~ .workspace, .workspace-header ~ .site-footer .footer-inner {
+  --page-gutter: 44px;
   --rail-gutter: max(68px, calc(env(safe-area-inset-left) + 60px));
-  width: min(1196px, calc(100% - var(--rail-gutter) - 16px));
-  margin-inline: max(var(--rail-gutter), calc((100% - 1196px) / 2)) auto;
+  --centered-edge: max(var(--page-gutter), calc((100% - 1196px) / 2));
+  width: auto;
+  margin-inline: var(--centered-edge);
 }
+.workspace-header[data-rail-open] ~ .workspace, .workspace-header[data-rail-open] ~ .site-footer .footer-inner {
+  margin-inline-start: max(var(--centered-edge), var(--rail-gutter));
+}
+/* Rewrapping cards must not create a scroll in the opposite direction. */
+#root:has(.workspace-header[data-moving]) { overflow-anchor: none; }
 
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-header ~ .workspace, .workspace-header ~ .site-footer .footer-inner {
+    transition: margin-inline-start 200ms cubic-bezier(.25,.65,.35,1);
+  }
+}
+@media (max-width: 940px) {
+  .workspace-header ~ .workspace, .workspace-header ~ .site-footer .footer-inner { --page-gutter: 24px; }
+}
+@media (max-width: 740px) {
+  .workspace-header ~ .workspace, .workspace-header ~ .site-footer .footer-inner { --page-gutter: 16px; }
+  .workspace-header:not([data-docked]) ~ .workspace .results-toolbar { top: var(--header-height); }
+}
+@media (max-width: 450px) {
+  .workspace-header ~ .workspace, .workspace-header ~ .site-footer .footer-inner { --page-gutter: 12px; }
+}
 @media (max-width: 940px) {
   .workspace-header:not([data-docked]) .header-inner:has(.delivery-location) { grid-template-columns: max-content minmax(0, 1fr); }
 }
@@ -92,9 +114,8 @@
   .workspace-header:not([data-docked]) .nav-count { position: absolute; top: 0; left: 58%; }
   .workspace-header[data-docked] .header-inner { left: max(4px, env(safe-area-inset-left)); width: 44px; padding: 2px; border-radius: 14px; }
   .workspace-header[data-docked] :is(.top-nav > *, .theme-toggle, .location-trigger, .brand) { width: 38px; height: 38px; min-height: 38px; }
-  .workspace-header[data-docked] ~ .workspace, .workspace-header[data-docked] ~ .site-footer .footer-inner {
+  .workspace-header ~ .workspace, .workspace-header ~ .site-footer .footer-inner {
     --rail-gutter: max(54px, calc(env(safe-area-inset-left) + 50px));
-    width: calc(100% - var(--rail-gutter) - 10px);
   }
   .workspace-header[data-docked] .location-panel { left: var(--rail-gutter, 54px); width: min(310px, calc(100vw - 64px)); }
 }

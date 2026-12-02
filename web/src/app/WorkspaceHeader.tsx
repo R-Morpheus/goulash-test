@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useRef } from 'react';
+import { useNavigationRail } from './useNavigationRail';
 import { ChartNoAxesColumn, CookingPot, FolderOpen, Heart, LayoutGrid } from 'lucide-react';
 import { DeliveryLocation } from '../location/DeliveryLocation';
 import type { useDeliveryLocation } from '../location/location';
@@ -22,45 +23,7 @@ export function WorkspaceHeader({ page, location, selectedCount, onCompare, tour
 }) {
   const header = useRef<HTMLElement>(null);
 
-  useLayoutEffect(() => {
-    const element = header.current!;
-    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    let frame = 0;
-    let animations: Animation[] = [];
-
-    function positionMenu(animate: boolean) {
-      // Separate thresholds keep the rail steady while mobile controls change height.
-      const wasDocked = element.hasAttribute('data-docked');
-      const shouldDock = !touring && window.scrollY > (wasDocked ? 28 : 90);
-      if (shouldDock === wasDocked) return;
-      const controls = Array.from(element.querySelectorAll<HTMLElement>('.brand, .top-nav > *, .theme-toggle, .location-trigger'));
-      const moving = animate && !reduceMotion.matches;
-      const from = moving ? controls.map(control => control.getBoundingClientRect()) : [];
-      animations.forEach(animation => animation.cancel());
-      animations = [];
-      if (shouldDock) element.style.setProperty('--header-height', element.offsetHeight + 'px');
-      element.toggleAttribute('data-docked', shouldDock);
-      if (!moving) return;
-      controls.forEach((control, index) => {
-        const to = control.getBoundingClientRect();
-        const dx = from[index].left - to.left;
-        const dy = from[index].top - to.top;
-        animations.push(control.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], {
-          duration: 210, easing: 'cubic-bezier(.22,.75,.22,1)',
-        }));
-      });
-    }
-    function onScroll() {
-      if (!frame) frame = requestAnimationFrame(() => { frame = 0; positionMenu(true); });
-    }
-    positionMenu(false);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      cancelAnimationFrame(frame);
-      animations.forEach(animation => animation.cancel());
-    };
-  }, [touring]);
+  useNavigationRail(header, touring);
 
   return <>
     <div id="catalog" aria-hidden="true" />
