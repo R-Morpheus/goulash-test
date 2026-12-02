@@ -154,7 +154,7 @@ func upsertOffer(ctx context.Context, tx pgx.Tx, o Offer) error {
 			order_note = excluded.order_note, quote_restriction = excluded.quote_restriction,
 			quote_on_request_from = excluded.quote_on_request_from, terms_urls = excluded.terms_urls
 		WHERE offers.supplier_id = excluded.supplier_id`,
-		o.ID, o.SupplierID, o.Name, searchText(o.Name), o.Category, searchText(o.Category), o.Unit, o.SourceURL,
+		o.ID, o.SupplierID, o.Name, SearchText(o.Name), o.Category, SearchText(o.Category), o.Unit, o.SourceURL,
 		prices, o.CheckedAt, o.PriceListDate, o.PackQuantity, o.OrderNote, o.QuoteRestriction, o.QuoteOnRequestFrom, o.TermsURLs)
 	if err != nil {
 		return err
@@ -222,34 +222,10 @@ func (s Store) SearchWithSuppliers(ctx context.Context, f Filter) ([]SupplierOff
 
 // SearchPage reads one extra record to discover the next page without counting the entire catalog.
 func (s Store) SearchPage(ctx context.Context, f Filter) ([]SupplierOffer, *int, error) {
-	if !SupportsDestination(f.Destination) {
-		return []SupplierOffer{}, nil, nil
-	}
 	if f.Limit <= 0 || f.Limit > 100 {
 		f.Limit = 100
 	}
-	query := searchText(f.Query)
-	category := searchText(f.Category)
-	if (strings.TrimSpace(f.Query) != "" && query == "") || (strings.TrimSpace(f.Category) != "" && category == "") {
-		return []SupplierOffer{}, nil, nil
-	}
-	rows, err := s.Pool.Query(ctx, `SELECT `+offerColumns+", "+supplierColumns+`
-		FROM offers o JOIN suppliers s ON s.id = o.supplier_id
-		WHERE (strpos(o.search_name, $1) > 0 OR strpos(o.search_category, $1) > 0)
-		  AND ($2 = '' OR o.search_category = $2)
-		  AND (NOT $3::boolean OR s.delivery_scope = 'RU')
-		  AND ($5 = '' OR o.supplier_id = $5)
-		  AND ($6 = '' OR o.unit = $6)
-		ORDER BY o.search_name COLLATE "C", o.id
-		LIMIT $4 OFFSET $7`, query, category, strings.TrimSpace(f.Destination) != "", f.Limit+1, f.SupplierID, f.Unit, f.Offset)
-	if err != nil {
-		return nil, nil, err
-	}
-	offers, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (SupplierOffer, error) {
-		var m SupplierOffer
-		err := row.Scan(append(m.Offer.scanFields(), m.Supplier.scanFields()...)...)
-		return m, err
-	})
+	offers, err := s.matchingOffers(ctx, f, f.Limit+1)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -258,4 +234,44 @@ func (s Store) SearchPage(ctx context.Context, f Filter) ([]SupplierOffer, *int,
 		return offers[:f.Limit], &next, nil
 	}
 	return offers, nil, nil
+}
+
+// RecommendationCandidates reads the entire matching set in one database snapshot.
+func (s Store) RecommendationCandidates(ctx context.Context, f Filter) ([]SupplierOffer, error) {
+	if strings.TrimSpace(f.Query) == "" && strings.TrimSpace(f.Category) == "" {
+		return []SupplierOffer{}, nil
+	}
+	return s.matchingOffers(ctx, f, 0)
+}
+
+func (s Store) matchingOffers(ctx context.Context, f Filter, pageSize int) ([]SupplierOffer, error) {
+	if !SupportsDestination(f.Destination) {
+		return []SupplierOffer{}, nil
+	}
+	query := SearchText(f.Query)
+	category := SearchText(f.Category)
+	if (strings.TrimSpace(f.Query) != "" && query == "") || (strings.TrimSpace(f.Category) != "" && category == "") {
+		return []SupplierOffer{}, nil
+	}
+	statement := "SELECT " + offerColumns + ", " + supplierColumns + `
+		FROM offers o JOIN suppliers s ON s.id = o.supplier_id
+		WHERE (strpos(o.search_name, $1) > 0 OR strpos(o.search_category, $1) > 0)
+		  AND ($2 = '' OR o.search_category = $2)
+		  AND (NOT $3::boolean OR s.delivery_scope = 'RU')
+		  AND ($4 = '' OR o.supplier_id = $4)
+		  AND ($5 = '' OR o.unit = $5)`
+	args := []any{query, category, strings.TrimSpace(f.Destination) != "", f.SupplierID, f.Unit}
+	if pageSize > 0 {
+		statement += ` ORDER BY o.search_name COLLATE "C", o.id LIMIT $6 OFFSET $7`
+		args = append(args, pageSize, f.Offset)
+	}
+	rows, err := s.Pool.Query(ctx, statement, args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (SupplierOffer, error) {
+		var m SupplierOffer
+		err := row.Scan(append(m.Offer.scanFields(), m.Supplier.scanFields()...)...)
+		return m, err
+	})
 }

@@ -16,14 +16,16 @@ import (
 
 type offerStore interface {
 	SearchPage(context.Context, catalog.Filter) ([]catalog.SupplierOffer, *int, error)
+	RecommendationCandidates(context.Context, catalog.Filter) ([]catalog.SupplierOffer, error)
 	GetOffer(context.Context, string) (catalog.Offer, error)
 	GetSupplier(context.Context, string) (catalog.Supplier, error)
 }
 
 func registerOffers(mux *http.ServeMux, store offerStore) {
 	registerSupplierDocuments(mux, store)
+	registerRecommendations(mux, store)
 	mux.HandleFunc("GET /api/v1/offers", func(w http.ResponseWriter, r *http.Request) {
-		search, err := parseSearch(r.URL.RawQuery)
+		search, err := parseSearch(r.URL.RawQuery, true)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
@@ -70,7 +72,7 @@ type searchOptions struct {
 	unit     string
 }
 
-func parseSearch(raw string) (searchOptions, error) {
+func parseSearch(raw string, paginated bool) (searchOptions, error) {
 	var search searchOptions
 	values, err := url.ParseQuery(raw)
 	if err != nil {
@@ -78,7 +80,11 @@ func parseSearch(raw string) (searchOptions, error) {
 	}
 	for key, entries := range values {
 		switch key {
-		case "q", "category", "supplierId", "offerUnit", "destination", "limit", "offset", "quantity", "unit":
+		case "limit", "offset":
+			if !paginated {
+				return search, fmt.Errorf("recommendations do not accept %q", key)
+			}
+		case "q", "category", "supplierId", "offerUnit", "destination", "quantity", "unit":
 		default:
 			return search, fmt.Errorf("unknown query parameter %q", key)
 		}

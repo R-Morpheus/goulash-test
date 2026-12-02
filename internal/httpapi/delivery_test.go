@@ -62,16 +62,16 @@ func TestCityFromDirectoryInSearchPurchaseAndComparison(t *testing.T) {
 
 func TestOfferUnitAndSupplierFilter(t *testing.T) {
 	for _, unit := range []string{"kg", "l", "pcs", "pack-50g"} {
-		s, err := parseSearch("supplierId=demo-market&offerUnit=" + unit)
+		s, err := parseSearch("supplierId=demo-market&offerUnit="+unit, true)
 		if err != nil || s.filter.SupplierID != "demo-market" || s.filter.Unit != unit || s.quantity != 0 {
 			t.Fatalf("unit filter %+v, %v", s, err)
 		}
-		s, err = parseSearch("quantity=10&unit=" + unit)
+		s, err = parseSearch("quantity=10&unit="+unit, true)
 		if err != nil || s.unit != unit || s.filter.Unit != "" {
 			t.Fatalf("quote unit %+v, %v", s, err)
 		}
 	}
-	if _, err := parseSearch("offerUnit=barrel"); err == nil {
+	if _, err := parseSearch("offerUnit=barrel", true); err == nil {
 		t.Fatal("invalid offerUnit accepted")
 	}
 }

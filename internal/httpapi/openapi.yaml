@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Goulash · API каталога поставщиков
-  version: 0.10.0
+  version: 0.11.0
   description: |
     Поиск по открытым прайсам и демонстрационному каталогу продуктов. Профили вымышленных компаний помечены profile.demo.
     Начните с GET /api/v1/offers и запроса «какао». Используйте id и supplierId
@@ -28,43 +28,13 @@ paths:
         Для демонстрационных складов поле delivery содержит ориентировочный тариф до города закупки.
         Словарь suppliers содержит карточки поставщиков для текущей страницы выдачи.
       parameters:
-        - name: q
-          in: query
-          description: Часть названия товара.
-          schema: {type: string, maxLength: 160}
-          example: какао
-        - name: category
-          in: query
-          description: Идентификатор категории в каталоге.
-          schema: {type: string, maxLength: 160}
-          example: bakery-ingredients
-        - name: offerUnit
-          in: query
-          description: Отобрать предложения с заданной единицей продажи. Можно использовать без объёма или совместить с расчётом.
-          schema: {type: string, enum: [kg, l, pcs, pack-50g]}
-        - name: supplierId
-          in: query
-          description: Точный идентификатор поставщика. Возвращает его ассортимент с учётом остальных фильтров.
-          schema: {type: string, maxLength: 160}
-        - name: destination
-          in: query
-          description: |
-            Идентификатор города из справочника или его однозначное русское название.
-            При совпадении названий укажите ID выбранного города. Сохраняются ID kazan, moscow и saint-petersburg.
-            RU или Россия выбирает всю страну. При указанном направлении в выдаче только поставщики
-            с подтверждённой доставкой по России. Пустое значение снимает фильтр.
-          schema: {type: string, maxLength: 160}
-          example: Казань
-        - name: quantity
-          in: query
-          description: Количество единиц заказа. Передаётся вместе с unit.
-          schema: {type: integer, minimum: 1, maximum: 1000000}
-          example: 10
-        - name: unit
-          in: query
-          description: Единица заказа. kg — килограмм, l — литр, pcs — штука, pack-50g — упаковка 50 г.
-          schema: {type: string, enum: [kg, l, pcs, pack-50g]}
-          example: kg
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/SearchCategory'
+        - $ref: '#/components/parameters/OfferUnit'
+        - $ref: '#/components/parameters/SupplierFilter'
+        - $ref: '#/components/parameters/SearchDestination'
+        - $ref: '#/components/parameters/LotQuantity'
+        - $ref: '#/components/parameters/LotUnit'
         - name: limit
           in: query
           description: Максимальное число предложений в ответе.
@@ -96,6 +66,47 @@ paths:
                       $ref: '#/components/schemas/SearchItem'
         '400':
           description: Ошибка фильтра, единицы измерения или объёма.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '500': {$ref: '#/components/responses/InternalError'}
+  /api/v1/recommendations:
+    get:
+      operationId: recommendSuppliers
+      tags: [Предложения]
+      summary: Подобрать поставщиков для первого контакта
+      description: |
+        Алгоритм анализирует все совпадения с применёнными фильтрами и выбирает до трёх разных поставщиков.
+        Передайте название товара или категорию. Пустой запрос и выдача без подходящих вариантов возвращают items: [].
+        Учитываются направление, единица, минимальная партия и кратность заказа. Совпадение в названии
+        товара имеет приоритет перед совпадением только в категории. При подборе по категории учитывается ассортимент.
+        Демопоставщики участвуют, когда среди подходящих вариантов нет продавцов из открытых источников.
+        Суммы партии и доставки рассчитываются по тем же условиям, что и при поиске.
+        В каждом результате приведены причины выбора и условия, которые нужно уточнить.
+        Список рекомендаций не поддерживает параметры пагинации.
+      parameters:
+        - $ref: '#/components/parameters/SearchQuery'
+        - $ref: '#/components/parameters/SearchCategory'
+        - $ref: '#/components/parameters/OfferUnit'
+        - $ref: '#/components/parameters/SupplierFilter'
+        - $ref: '#/components/parameters/SearchDestination'
+        - $ref: '#/components/parameters/LotQuantity'
+        - $ref: '#/components/parameters/LotUnit'
+      responses:
+        '200':
+          description: Подходящие поставщики в порядке рекомендации, с выбранным предложением каждого.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    maxItems: 3
+                    items: {$ref: '#/components/schemas/Recommendation'}
+        '400':
+          description: Некорректный фильтр или недопустимый параметр запроса.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Error'}
@@ -428,6 +439,50 @@ components:
       name: goulash_purchases
       description: Анонимный токен браузера. Получите его через GET /api/v1/purchases.
   parameters:
+    SearchQuery:
+      name: q
+      in: query
+      description: Часть названия товара или категории.
+      schema: {type: string, maxLength: 160}
+      example: какао
+    SearchCategory:
+      name: category
+      in: query
+      description: Идентификатор категории в каталоге.
+      schema: {type: string, maxLength: 160}
+      example: bakery-ingredients
+    OfferUnit:
+      name: offerUnit
+      in: query
+      description: Отобрать предложения с заданной единицей продажи. Можно использовать без объёма или совместить с расчётом.
+      schema: {type: string, enum: [kg, l, pcs, pack-50g]}
+    SupplierFilter:
+      name: supplierId
+      in: query
+      description: Точный идентификатор поставщика. Возвращает его ассортимент с учётом остальных фильтров.
+      schema: {type: string, maxLength: 160}
+    SearchDestination:
+      name: destination
+      in: query
+      description: |
+        Идентификатор города из справочника или его однозначное русское название.
+        При совпадении названий укажите ID выбранного города. Сохраняются ID kazan, moscow и saint-petersburg.
+        RU или Россия выбирает всю страну. При указанном направлении в выдаче только поставщики
+        с подтверждённой доставкой по России. Пустое значение снимает фильтр.
+      schema: {type: string, maxLength: 160}
+      example: Казань
+    LotQuantity:
+      name: quantity
+      in: query
+      description: Количество единиц заказа. Передаётся вместе с unit.
+      schema: {type: integer, minimum: 1, maximum: 1000000}
+      example: 10
+    LotUnit:
+      name: unit
+      in: query
+      description: Единица заказа. kg — килограмм, l — литр, pcs — штука, pack-50g — упаковка 50 г.
+      schema: {type: string, enum: [kg, l, pcs, pack-50g]}
+      example: kg
     PurchaseID:
       name: id
       in: path
@@ -578,6 +633,21 @@ components:
         status: {$ref: '#/components/schemas/ContactStatus'}
         note: {type: string}
         version: {type: integer, format: int64, minimum: 1}
+    Recommendation:
+      type: object
+      required: [offer, supplier, reasons, caveats]
+      properties:
+        offer: {$ref: '#/components/schemas/SearchItem'}
+        supplier: {$ref: '#/components/schemas/Supplier'}
+        reasons:
+          type: array
+          minItems: 1
+          items: {type: string}
+          description: Проверяемые по данным каталога причины связаться с этим поставщиком.
+        caveats:
+          type: array
+          items: {type: string}
+          description: Что уточнить у поставщика перед заказом. Может быть пустым.
     Offer:
       type: object
       required: [id, supplierId, name, category, unit, prices, priceListDate, sourceUrl, checkedAt]

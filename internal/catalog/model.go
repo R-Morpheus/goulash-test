@@ -90,8 +90,8 @@ func SupportsDestination(s string) bool {
 	}
 }
 
-// Keep Cyrillic search independent of the database server's locale.
-func searchText(s string) string {
+// SearchText normalizes offer names, categories and queries independently of database locale.
+func SearchText(s string) string {
 	words := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
 	})
