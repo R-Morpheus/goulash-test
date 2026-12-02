@@ -7,13 +7,15 @@ import { candidateCount, contextSummary } from './purchaseText'
 import { Loading, useLoad } from './purchaseLoading'
 import './purchases.css'
 
-export function SavePurchaseDialog({ entry, context, onClose, onOpen }: {
+export function SavePurchaseDialog({ entry, context, onClose, onOpen, currentPurchaseId, alreadyInCurrent, onAdded, returnLabel = 'Продолжить поиск' }: {
   entry: Entry; context: SearchContext; onClose: () => void; onOpen: (id: string) => void
+  currentPurchaseId?: string; alreadyInCurrent?: boolean; onAdded?: (id: string) => void; returnLabel?: string
 }) {
   const { data: purchases, error: loadError, retry } = useLoad(listPurchases)
   const summary = contextSummary(context) || entry.offer.name
   const [name, setName] = useState(summary.slice(0, 120))
-  const [target, setTarget] = useState('new')
+  const [choice, setTarget] = useState(alreadyInCurrent ? 'new' : currentPurchaseId ?? 'new')
+  const target = purchases?.some(item => item.id === choice) ? choice : 'new'
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState<{ id: string; name: string } | null>(null)
@@ -40,6 +42,7 @@ export function SavePurchaseDialog({ entry, context, onClose, onOpen }: {
       } else if (selected) {
         await addCandidate(selected.id, entry.offer.supplierId, entry.offer.id)
         setSaved({ id: selected.id, name: selected.name })
+        onAdded?.(selected.id)
       }
     } catch (cause) {
       setError(errorText(cause))
@@ -52,7 +55,7 @@ export function SavePurchaseDialog({ entry, context, onClose, onOpen }: {
         <p>Закупка «{saved.name}»</p>
         <div className="pu-actions">
           <button autoFocus className="pu-btn pu-primary" onClick={() => onOpen(saved.id)}>Открыть закупку<ArrowRight size={16} aria-hidden /></button>
-          <button className="pu-btn" onClick={onClose}>Продолжить поиск</button>
+          <button className="pu-btn" onClick={onClose}>{returnLabel}</button>
         </div>
       </> : !purchases ? <Loading error={loadError} retry={retry} /> : <form onSubmit={save} className="pu-form">
         {purchases.length > 0 && <fieldset className="pu-destinations" disabled={busy}>
@@ -63,11 +66,11 @@ export function SavePurchaseDialog({ entry, context, onClose, onOpen }: {
               <strong>Создать новую закупку</strong>
             </label>
             {purchases.map(item => <label className="pu-destination" key={item.id}>
-              <input type="radio" name="destination" value={item.id} checked={target === item.id}
+              <input type="radio" name="destination" value={item.id} checked={target === item.id} disabled={alreadyInCurrent && item.id === currentPurchaseId}
                 aria-labelledby={'purchase-name-' + item.id} aria-describedby={'purchase-details-' + item.id}
                 onChange={() => chooseTarget(item.id)} />
               <span><strong id={'purchase-name-' + item.id}>{item.name}</strong>
-                <small id={'purchase-details-' + item.id}>{[contextSummary(item), candidateCount(item.candidateCount)].filter(Boolean).join(' · ')}</small></span>
+                <small id={'purchase-details-' + item.id}>{[contextSummary(item), candidateCount(item.candidateCount), alreadyInCurrent && item.id === currentPurchaseId && 'Уже в закупке'].filter(Boolean).join(' · ')}</small></span>
             </label>)}
           </div>
         </fieldset>}

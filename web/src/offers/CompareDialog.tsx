@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeftRight, X } from 'lucide-react'
-import { rub, supplierName, type Entry } from './model'
+import { ArrowLeftRight, ShoppingCart, X } from 'lucide-react'
+import { rub, supplierName, type Entry, type SearchContext } from './model'
 import { SelectMenu } from '../ui/SelectMenu'
 import { Modal } from '../ui/Modal'
+import { SavePurchaseDialog } from '../purchases/SavePurchaseDialog'
 import { ComparisonScroller } from './ComparisonScroller'
 import { documentSummary } from '../suppliers/SupplierDocuments'
 import { Contact, deliveryTerms, rating, reliability, Reputation, sources, Sources, terms, total, type Term } from './offerDetails'
@@ -14,6 +15,9 @@ type ComparisonEntry = Entry & { deltaKopecks?: number | null }
 
 type TableProps = {
   entries: ComparisonEntry[]
+  purchaseContext: SearchContext
+  currentPurchaseId?: string
+  onCurrentPurchaseSaved?: () => void
   alternatives?: Entry[]
   onReplace?: (oldOfferId: string, newEntry: Entry) => void
   onAdd?: (newEntry: Entry) => void
@@ -35,7 +39,8 @@ export function CompareDialog({ onClose, subtitle, children, ...table }: Compari
   </Modal>
 }
 
-export function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, onRemove, savedOfferIds, alternativesMessage, onNavigate }: TableProps) {
+export function ComparisonTable({ entries, purchaseContext, currentPurchaseId, onCurrentPurchaseSaved, alternatives = [], onReplace, onAdd, onRemove, savedOfferIds, alternativesMessage, onNavigate }: TableProps) {
+  const [saving, setSaving] = useState<Entry | null>(null)
   const [differencesOnly, setDifferencesOnly] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
   const swapButtons = useRef<(HTMLButtonElement | null)[]>([])
@@ -131,10 +136,14 @@ export function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, 
               </div>
               <small>{entry.offer.name}</small>
               {savedOfferIds && <small className="om-origin">{savedOfferIds.has(entry.offer.id) ? 'Сохранено в закупке' : 'Текущий каталог'}</small>}
-              {onReplace && (available.length > 0 || alternativesMessage) && <button type="button" className="om-swap"
-                ref={button => { swapButtons.current[index] = button }}
-                aria-label={'Заменить ' + supplierName(entry)} aria-expanded={editing === index}
-                onClick={() => setEditing(editing === index ? null : index)}><ArrowLeftRight size={14} aria-hidden />Заменить</button>}
+              <div className="om-column-actions">
+                <button type="button" className="om-swap om-purchase" aria-label={'В закупку: ' + supplierName(entry)}
+                  onClick={() => setSaving(entry)}><ShoppingCart size={15} aria-hidden />В закупку</button>
+                {onReplace && (available.length > 0 || alternativesMessage) && <button type="button" className="om-swap"
+                  ref={button => { swapButtons.current[index] = button }}
+                  aria-label={'Заменить ' + supplierName(entry)} aria-expanded={editing === index}
+                  onClick={() => setEditing(editing === index ? null : index)}><ArrowLeftRight size={14} aria-hidden />Заменить</button>}
+              </div>
             </th>)}
           </tr></thead>
           <tbody>
@@ -147,6 +156,14 @@ export function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, 
           </tbody>
         </table>
       </ComparisonScroller>}
+      {saving && <SavePurchaseDialog entry={saving} context={purchaseContext} returnLabel="Продолжить сравнение"
+        currentPurchaseId={currentPurchaseId} alreadyInCurrent={savedOfferIds?.has(saving.offer.id)}
+        onAdded={id => { if (id === currentPurchaseId) onCurrentPurchaseSaved?.() }}
+        onClose={() => setSaving(null)} onOpen={id => {
+          setSaving(null)
+          onNavigate?.()
+          window.location.hash = 'purchases/' + encodeURIComponent(id)
+        }} />}
     </>
   )
 }

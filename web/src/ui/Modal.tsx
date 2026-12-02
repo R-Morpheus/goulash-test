@@ -17,12 +17,9 @@ export function Modal({ title, subtitle, wide, onClose, children }: ModalProps) 
     const dialog = ref.current
     if (!dialog) return
     const opener = document.activeElement
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     dialog.showModal()
     return () => {
       dialog.close()
-      document.body.style.overflow = previousOverflow
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
     }
   }, [])
@@ -31,7 +28,7 @@ export function Modal({ title, subtitle, wide, onClose, children }: ModalProps) 
       ref={ref}
       className={wide ? 'offer-modal offer-modal--wide' : 'offer-modal'}
       aria-labelledby={titleId}
-      onCancel={event => { event.preventDefault(); onClose() }}
+      onCancel={event => { event.preventDefault(); event.stopPropagation(); onClose() }}
       onClick={event => { if (event.target === event.currentTarget) onClose() }}
     >
       <div className="om-panel">

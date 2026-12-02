@@ -6,7 +6,7 @@ import { getPurchaseComparison, type PurchaseDetail } from './purchaseApi'
 import { candidateCount, contextSummary } from './purchaseText'
 import { useLoad } from './purchaseLoading'
 
-export function SavedComparison({ purchase, onClose }: { purchase: PurchaseDetail; onClose: () => void }) {
+export function SavedComparison({ purchase, onClose, onPurchaseSaved }: { purchase: PurchaseDetail; onClose: () => void; onPurchaseSaved: () => void }) {
   const loader = useCallback(() => getPurchaseComparison(purchase.id), [purchase.id])
   const { data, error, retry } = useLoad(loader)
   const [picked, setPicked] = useState<string[] | null>(null)
@@ -42,6 +42,8 @@ export function SavedComparison({ purchase, onClose }: { purchase: PurchaseDetai
   })
   const subtitle = [purchase.name, contextSummary(purchase)].filter(Boolean).join(' · ')
   return <CompareDialog entries={visible} alternatives={options} subtitle={subtitle} onClose={onClose}
+    purchaseContext={{ query: purchase.query, destination: purchase.destination, quantity: purchase.quantity, unit: purchase.unit }}
+    currentPurchaseId={purchase.id} onCurrentPurchaseSaved={() => { retry(); onPurchaseSaved() }}
     savedOfferIds={new Set(saved.map(entry => entry.offer.id))}
     onReplace={(oldId, next) => setPicked(ids.map(id => id === oldId ? next.offer.id : id))}
     onAdd={next => setPicked([...ids, next.offer.id])}

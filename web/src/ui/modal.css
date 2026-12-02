@@ -1,3 +1,4 @@
+body:has(.offer-modal[open]) { overflow: hidden; }
 .offer-modal {
   width: min(38rem, calc(100vw - 2rem));
   max-width: none;

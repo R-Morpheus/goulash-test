@@ -101,7 +101,7 @@ function PurchasePage({ id, onOpen }: { id: string; onOpen: (id: string | null) 
         {dispatch.syncError && <div className="pu-actions"><span>Не удалось обновить статус.</span><button type="button" className="pu-btn" onClick={dispatch.refresh}>Проверить статус</button></div>}
       </section>}
       {data.candidates.length < 2 && <p id="compare-minimum" className="pu-muted">Для сравнения добавьте в закупку предложения хотя бы двух поставщиков.</p>}
-      {comparing && <SavedComparison purchase={data} onClose={() => setComparing(false)} />}
+      {comparing && <SavedComparison purchase={data} onPurchaseSaved={retry} onClose={() => setComparing(false)} />}
       {message && <p className="pu-saved" role="status">{message}</p>}
       {data.candidates.length ? <div className="pu-candidates">{data.candidates.map(c =>
         <CandidateEditor key={c.supplier.id} candidate={c} purchase={data} dispatch={dispatch} onRemove={() => confirmDelete(c)} />

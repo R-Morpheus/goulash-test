@@ -81,7 +81,8 @@ p.om-price-hint { margin: 0; padding: 0 1.8rem .75rem; flex: none; }
 .om-name-link:hover { color: var(--accent-text); }
 .om-swap { display: inline-flex; gap: .35rem; align-items: center; padding: .3rem .6rem; border: 1px solid var(--border-control); border-radius: .45rem; color: var(--green); background: var(--surface); font: inherit; font-size: .84rem; font-weight: 560; min-height: 32px; }
 .om-swap:hover { background: var(--surface-subtle); border-color: var(--border-hover); }
-.om-table .om-swap { margin-top: .55rem; }
+.om-column-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
+.om-purchase { background: var(--surface-accent); border-color: var(--border-accent); }
 .om-swap-panel { padding: .65rem 1.8rem .85rem; background: var(--surface-subtle); border-top: 1px solid var(--line); }
 .om-swap-panel > div:first-child, .om-alt-status { display: flex; align-items: center; gap: .5rem; justify-content: space-between; }
 .om-swap-panel p, .om-alt-status { font-size: .875rem; }

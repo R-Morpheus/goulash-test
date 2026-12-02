@@ -116,13 +116,15 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
     apply(draft);
   }
 
+  const purchaseContext = {
+    query: applied.q.trim(),
+    destination,
+    ...(applied.quantity ? { quantity: Number(applied.quantity), unit: applied.unit } : {}),
+  };
+
   function save(entry: Entry) {
     setOpenOffer(null);
-    onSave(entry, {
-      query: applied.q.trim(),
-      destination,
-      ...(applied.quantity ? { quantity: Number(applied.quantity), unit: applied.unit } : {}),
-    });
+    onSave(entry, purchaseContext);
   }
 
   const entries = result?.entries ?? [];
@@ -152,6 +154,7 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
   }
 
   const table = {
+    purchaseContext,
     entries: compared,
     alternatives: entries,
     onAdd: toggle,
