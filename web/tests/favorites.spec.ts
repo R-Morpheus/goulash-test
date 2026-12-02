@@ -6,7 +6,7 @@ test('товар и поставщик сохраняются независим
   await page.goto(waterSearch);
   const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Волна и зерно', exact: true }) });
   await card.getByRole('button', { name: /Добавить товар в избранное/ }).click();
-  await card.getByRole('link', { name: 'Волна и зерно' }).click();
+  await card.getByRole('link', { name: 'Волна и зерно', exact: true }).click();
   await page.getByRole('button', { name: /Добавить поставщика в избранное/ }).click();
   await page.getByRole('link', { name: 'Избранное', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Избранное', exact: true })).toBeVisible();

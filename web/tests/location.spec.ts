@@ -14,12 +14,12 @@ test('город браузера используется в каталоге, 
   page.on('request', request => urls.push(request.url()));
   await page.goto('/?q=вода&quantity=20&unit=l#catalog');
   await expect(locationButton(page)).toHaveText('Москва');
-  const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Волна и зерно' }) });
+  const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Волна и зерно', exact: true }) });
   await expect(card).toContainText('Доставка · Москва');
   await page.getByRole('button', { name: 'Сравнить 10 поставщиков' }).click();
   await expect(page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Доставка до города', exact: true }) })).toContainText('Москва');
   await page.keyboard.press('Escape');
-  await card.getByRole('link', { name: 'Волна и зерно' }).click();
+  await card.getByRole('link', { name: 'Волна и зерно', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Товар с доставкой' })).toContainText('Доставка до города · Москва');
   expect(urls.join('\n')).not.toMatch(/55\.75204|37\.61781/);
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toMatch(/55\.75204|37\.61781/);

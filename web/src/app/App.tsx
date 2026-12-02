@@ -24,7 +24,7 @@ export function App() {
   const [hash, setHash] = useState(() => window.location.hash);
   const [saving, setSaving] = useState<{ entry: Entry; context: SearchContext } | null>(null);
   const inPurchases = isPurchaseRoute(hash);
-  const supplierId = hash.startsWith('#supplier/') ? hash.slice('#supplier/'.length) : '';
+  const [, supplierId, supplierSection] = hash.startsWith('#supplier/') ? hash.split('/') : [];
   const inFavorites = hash === '#favorites';
   const inComparison = hash === '#comparison';
   const inCatalog = !inPurchases && !inFavorites && !supplierId && !inComparison;
@@ -95,7 +95,7 @@ export function App() {
           <Catalog preferredCity={city} cityChange={manualRevision} comparisonPage={inComparison}
             selection={selection} onSelectionChange={setSelection} onSave={(entry, context) => setSaving({ entry, context })} />
         </div>}
-        {supplierId && <SupplierPage key={supplierId} id={supplierId} routeCity={routeCity} preferredCity={city} cityChange={manualRevision} onSave={(entry, context) => setSaving({ entry, context })} />}
+        {supplierId && <SupplierPage key={supplierId} id={supplierId} showReviews={supplierSection === 'reviews'} routeCity={routeCity} preferredCity={city} cityChange={manualRevision} onSave={(entry, context) => setSaving({ entry, context })} />}
         {inFavorites && <FavoritesPage preferredCity={city} onSave={(entry, context) => setSaving({ entry, context })} />}
         {inPurchases && <Purchases id={purchaseId} onOpen={openPurchase} />}
         {saving && <SavePurchaseDialog entry={saving.entry} context={saving.context} onClose={() => setSaving(null)} onOpen={openPurchase} />}

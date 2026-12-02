@@ -5,6 +5,7 @@ import { SelectMenu } from '../ui/SelectMenu'
 import { Modal } from '../ui/Modal'
 import { SavePurchaseDialog } from '../purchases/SavePurchaseDialog'
 import { ComparisonScroller } from './ComparisonScroller'
+import { RatingLink } from './Reputation'
 import { documentSummary } from '../suppliers/SupplierDocuments'
 import { Contact, deliveryTerms, rating, reliability, Reputation, sources, Sources, terms, total, type Term } from './offerDetails'
 import './dialogs.css'
@@ -80,7 +81,7 @@ export function ComparisonTable({ entries, purchaseContext, currentPurchaseId, o
     { label: 'Сумма без доставки', value: ({ offer }) => [total(offer), offer.quoteReason].filter(Boolean).join('\n') },
     { label: 'Разница с минимальной суммой', value: delta },
     ...deliveryTerms,
-    { label: 'Рейтинг', value: rating },
+    { label: 'Рейтинг', value: rating, render: ({ supplier }) => supplier ? <RatingLink supplier={supplier} onNavigate={onNavigate} /> : 'Нет оценок' },
     { label: 'Надёжность', value: reliability, render: entry => <Reputation entry={entry} /> },
     { label: 'Документы на товар', value: documentSummary },
     { label: 'Почта', value: entry => entry.supplier?.contactEmail ?? '', render: entry => <Contact entry={entry} /> },

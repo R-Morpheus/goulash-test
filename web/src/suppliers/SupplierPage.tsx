@@ -3,7 +3,7 @@ import { ArrowLeft, MapPin, Package, Star, Truck } from 'lucide-react';
 import { getSupplier, searchCatalog } from '../offers/api';
 import { OfferDialog } from '../offers/OfferDialog';
 import { SelectMenu } from '../ui/SelectMenu';
-import { Reputation } from '../offers/Reputation';
+import { focusSupplierReviews, Reputation } from '../offers/Reputation';
 import { cityOptions, cityLabel, resolveDestination } from '../location/destinations';
 import { ratingLabel, rub, supplierReputation, unitLabel, type Entry, type Offer, type SearchContext, type Supplier } from '../offers/model';
 import { FavoriteButton } from '../favorites/FavoriteButton';
@@ -12,7 +12,7 @@ import { SupplierDocuments } from './SupplierDocuments';
 import { PageTourButton } from '../guides/PageTour';
 import './supplier.css';
 
-type Props = { id: string; preferredCity: string; routeCity: string | null; cityChange: number; onSave: (entry: Entry, context: SearchContext) => void };
+type Props = { id: string; showReviews?: boolean; preferredCity: string; routeCity: string | null; cityChange: number; onSave: (entry: Entry, context: SearchContext) => void };
 
 function ShippingEstimate({ id, offers, initialCity, cityChange }: { id: string; offers: Offer[]; initialCity: string; cityChange: number }) {
   const params = new URLSearchParams(window.location.search);
@@ -87,7 +87,7 @@ function ShippingEstimate({ id, offers, initialCity, cityChange }: { id: string;
   </section>;
 }
 
-export function SupplierPage({ id, preferredCity, routeCity, cityChange, onSave }: Props) {
+export function SupplierPage({ id, showReviews, preferredCity, routeCity, cityChange, onSave }: Props) {
   const [data, setData] = useState<{ supplier: Supplier; offers: Offer[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -101,6 +101,10 @@ export function SupplierPage({ id, preferredCity, routeCity, cityChange, onSave 
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
   }, [id, attempt]);
+
+  useEffect(() => {
+    if (showReviews && data) focusSupplierReviews();
+  }, [showReviews, data]);
 
   const selectedCity = resolveDestination(routeCity ?? preferredCity);
   const initialCity = selectedCity === 'RU' ? '' : selectedCity;
@@ -132,7 +136,7 @@ export function SupplierPage({ id, preferredCity, routeCity, cityChange, onSave 
           {first && <span className="seller-price">{rub(first.unitPriceKopecks)} / {unitLabel(offer.unit)}</span>}</button></li>;
       })}</ul> : <p>Предложений пока нет.</p>}
     </section>
-    <section className="seller-panel"><h2 data-tour="supplier-reviews">Отзывы {score.rating !== null && <span className="review-average"><Star size={16} aria-hidden />{ratingLabel(score.rating)} / 5</span>}</h2>
+    <section className="seller-panel" aria-labelledby="supplier-reviews"><h2 id="supplier-reviews" tabIndex={-1} data-tour="supplier-reviews">Отзывы {score.rating !== null && <span className="review-average"><Star size={16} aria-hidden />{ratingLabel(score.rating)} / 5</span>}</h2>
       {profile?.reviews.length ? <ul className="seller-reviews">{profile.reviews.map((review, i) => <li key={i}>
         <div><strong>{review.author}</strong><span aria-label={review.rating + ' из 5'}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span></div>
         <p>{review.text}</p></li>)}</ul> : <p className="pu-muted">Пока нет отзывов о поставщике.</p>}

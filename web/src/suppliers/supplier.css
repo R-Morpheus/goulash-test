@@ -19,6 +19,7 @@
 .seller-products button:hover strong { text-decoration: underline; }
 .seller-products small { margin-top: 4px; display: block; color: var(--muted); }
 .seller-price { color: var(--green); font-weight: 580; }
+#supplier-reviews { scroll-margin-block-start: calc(var(--header-height, 72px) + 1rem); }
 .seller-reviews li { padding: 12px 0; }
 .seller-reviews li > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .seller-reviews li span, .review-average { color: var(--warm-text); }
