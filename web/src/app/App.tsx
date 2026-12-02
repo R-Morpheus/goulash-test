@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Catalog from '../catalog/Catalog';
 import { PageTourButton, useTourActive } from '../guides/PageTour';
 import { queryString, readFilters } from '../catalog/filters';
@@ -28,6 +28,9 @@ export function App() {
   const inFavorites = hash === '#favorites';
   const inComparison = hash === '#comparison';
   const inCatalog = !inPurchases && !inFavorites && !supplierId && !inComparison;
+  const route = inCatalog ? '#catalog' : hash;
+  const previousRoute = useRef(route);
+  const workspace = useRef<HTMLElement>(null);
   const touring = useTourActive();
   const location = useDeliveryLocation();
   const { city, source, revision } = location.selection;
@@ -47,7 +50,6 @@ export function App() {
       setSaving(null);
       const otherWorkspace = window.location.hash === '#favorites' || isPurchaseRoute(window.location.hash) || window.location.hash.startsWith('#supplier/');
       if (!otherWorkspace) setOpenedCatalog(true);
-      if (otherWorkspace || window.location.hash === '#comparison') window.scrollTo(0, 0);
     }
     if (window.location.hash === '#account') navigate();
     window.addEventListener('hashchange', navigate);
@@ -57,6 +59,26 @@ export function App() {
       window.removeEventListener('popstate', navigate);
     };
   }, []);
+
+  useLayoutEffect(() => {
+    if (previousRoute.current === route) return;
+    previousRoute.current = route;
+    // Review links position their heading when the supplier details arrive.
+    if (!(supplierId && supplierSection === 'reviews') && window.scrollY > 0) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (motion.matches) return;
+    const fade = workspace.current?.animate([{ opacity: 0.78 }, { opacity: 1 }], {
+      duration: 160, easing: 'ease-out',
+    });
+    const cancel = () => fade?.cancel();
+    motion.addEventListener('change', cancel);
+    return () => {
+      motion.removeEventListener('change', cancel);
+      cancel();
+    };
+  }, [route, supplierId, supplierSection]);
 
   useEffect(() => {
     if (!manualRevision) return;
@@ -84,7 +106,7 @@ export function App() {
       }}>Перейти к содержимому</a>
       <WorkspaceHeader page={inComparison ? 'comparison' : inFavorites ? 'favorites' : inPurchases ? 'purchases' : supplierId ? 'supplier' : 'catalog'}
         location={location} selectedCount={selection.ids.length} touring={touring} />
-      <main id="workspace" className="page-width workspace" tabIndex={-1}>
+      <main id="workspace" ref={workspace} className="page-width workspace" tabIndex={-1}>
         {openedCatalog && <div hidden={!inCatalog && !inComparison}>
           {inCatalog && <section className="hero" aria-labelledby="page-title">
             <div className="hero-copy">

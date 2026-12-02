@@ -48,13 +48,12 @@ test('на страницах есть подпись автора, а сист�
   await expect(footer).toContainText('AI Engineer');
   const card = page.getByRole('article').first();
   await expect(card).toBeVisible();
-  await expect.poll(() => card.evaluate(el => getComputedStyle(el).animationName)).not.toBe('none');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect.poll(() => card.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
   await card.getByRole('button', { name: 'Подробнее' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  expect(await dialog.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
+  await expect.poll(() => dialog.evaluate(el => getComputedStyle(el).animationName)).not.toBe('none');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => dialog.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
   await page.keyboard.press('Escape');
   await page.getByRole('link', { name: 'Мои закупки', exact: true }).click();
   await expect(footer).toBeVisible();
