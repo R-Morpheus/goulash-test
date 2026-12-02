@@ -28,7 +28,7 @@ func TestRecommendationFiltersAndEmptyQuery(t *testing.T) {
 			t.Errorf("%s: expected empty JSON array, got %+v", raw, got)
 		}
 	}
-	for _, raw := range []string{"limit=1", "offset=0", "quantity=1", "unit=kg", "q=a&q=b", "destination=Madrid", "offerUnit=bag"} {
+	for _, raw := range []string{"limit=1", "offset=0", "sort=orders", "quantity=1", "unit=kg", "q=a&q=b", "destination=Madrid", "offerUnit=bag"} {
 		var problem struct{ Error string }
 		getCatalogJSON(t, handler, recommendationPath+"?"+raw, http.StatusBadRequest, &problem)
 		if problem.Error == "" {

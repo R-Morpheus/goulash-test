@@ -28,6 +28,7 @@ type SupplierProfile struct {
 	WarehouseCity    string             `json:"warehouseCity"`
 	WarehouseAddress string             `json:"warehouseAddress"`
 	DispatchDays     int                `json:"dispatchDays"`
+	OrderCount       *int64             `json:"orderCount,omitempty"`
 	Reviews          []Review           `json:"reviews"`
 	Documents        []SupplierDocument `json:"documents,omitempty"`
 }
@@ -76,8 +77,8 @@ type ImportData struct {
 }
 
 type Filter struct {
-	Query, Category, Destination, SupplierID, Unit string
-	Limit, Offset                                  int
+	Query, Category, Destination, SupplierID, Unit, Sort string
+	Limit, Offset                                        int
 }
 
 func SupportsDestination(s string) bool {

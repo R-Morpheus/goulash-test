@@ -80,7 +80,7 @@ func parseSearch(raw string, paginated bool) (searchOptions, error) {
 	}
 	for key, entries := range values {
 		switch key {
-		case "limit", "offset":
+		case "limit", "offset", "sort":
 			if !paginated {
 				return search, fmt.Errorf("recommendations do not accept %q", key)
 			}
@@ -104,6 +104,14 @@ func parseSearch(raw string, paginated bool) (searchOptions, error) {
 		Unit:        values.Get("offerUnit"),
 		Destination: values.Get("destination"),
 		Limit:       20,
+	}
+	if values.Has("sort") {
+		search.filter.Sort = values.Get("sort")
+		switch search.filter.Sort {
+		case "default", "rating", "reviews", "orders", "recent":
+		default:
+			return search, errors.New("sort must be default, rating, reviews, orders or recent")
+		}
 	}
 	if values.Has("offerUnit") && !pricing.SupportsUnit(search.filter.Unit) {
 		return search, errors.New("offerUnit must be kg, l, pcs or pack-50g")

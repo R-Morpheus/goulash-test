@@ -27,7 +27,7 @@ func TestDemoCatalogAndSavedProfile(t *testing.T) {
 			p := supplier.Profile
 			if distinct[supplier.ID] || o.SupplierID != supplier.ID || o.Unit != tc.unit ||
 				o.SourceURL != "/#supplier/"+supplier.ID || len(o.Prices) < 2 || o.Prices[1].UnitPriceKopecks >= o.Prices[0].UnitPriceKopecks ||
-				p == nil || !p.Demo || p.DispatchDays < 1 || p.WarehouseAddress == "" || !SupportsDestination(p.WarehouseCity) || len(p.Reviews) < 2 {
+				p == nil || !p.Demo || p.OrderCount == nil || *p.OrderCount < 1 || p.DispatchDays < 1 || p.WarehouseAddress == "" || !SupportsDestination(p.WarehouseCity) || len(p.Reviews) < 2 {
 				t.Fatalf("invalid sample for %q: %+v", supplier.ID, match)
 			}
 			distinct[supplier.ID] = true

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Goulash · API каталога поставщиков
-  version: 0.11.0
+  version: 0.12.0
   description: |
     Поиск по открытым прайсам и демонстрационному каталогу продуктов. Профили вымышленных компаний помечены profile.demo.
     Начните с GET /api/v1/offers и запроса «какао». Используйте id и supplierId
@@ -28,6 +28,15 @@ paths:
         Для демонстрационных складов поле delivery содержит ориентировочный тариф до города закупки.
         Словарь suppliers содержит карточки поставщиков для текущей страницы выдачи.
       parameters:
+        - in: query
+          name: sort
+          schema: {type: string, enum: [default, rating, reviews, orders, recent], default: default}
+          description: |
+            default сортирует предложения по названию и ID. rating сортирует по средней оценке поставщика, при равенстве — по числу отзывов.
+            reviews сортирует по числу отзывов, orders — по количеству заказов из профиля поставщика.
+            Числовые показатели упорядочены по убыванию, неизвестные оценки и число заказов идут в конце.
+            recent показывает самые свежие прайсы первыми по полю priceListDate, предложения без даты идут в конце.
+            Порядок применяется ко всем подходящим предложениям до пагинации.
         - $ref: '#/components/parameters/SearchQuery'
         - $ref: '#/components/parameters/SearchCategory'
         - $ref: '#/components/parameters/OfferUnit'
@@ -41,7 +50,7 @@ paths:
           schema: {type: integer, minimum: 1, maximum: 100, default: 20}
         - name: offset
           in: query
-          description: Число пропускаемых предложений в текущей выборке. Порядок задаётся названием и идентификатором.
+          description: Число пропускаемых предложений в выбранном порядке сортировки.
           schema: {type: integer, minimum: 0, maximum: 2147483647, default: 0}
       responses:
         '200':
@@ -771,6 +780,11 @@ components:
         warehouseCity: {type: string, description: ID города склада из справочника.}
         warehouseAddress: {type: string}
         dispatchDays: {type: integer, minimum: 0, description: Срок подготовки на складе в днях.}
+        orderCount:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Число заказов по данным профиля. У демопоставщиков значение смоделировано. Если данных нет, поле опущено.
         reviews:
           type: array
           items:

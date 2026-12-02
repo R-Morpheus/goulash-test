@@ -51,6 +51,9 @@ var repeatPurchaseSchema string
 //go:embed migrations/011_demo_documents.sql
 var demoDocuments string
 
+//go:embed migrations/012_demo_order_counts.sql
+var demoOrderCounts string
+
 func (s Store) Migrate(ctx context.Context) error {
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		// The importer and HTTP server can start at the same time.
@@ -63,7 +66,7 @@ func (s Store) Migrate(ctx context.Context) error {
 		for _, migration := range []struct {
 			version int
 			sql     string
-		}{{1, initialSchema}, {2, offerTermsSchema}, {3, purchaseSchema}, {4, candidateRevisionSchema}, {5, demoCatalogSchema}, {6, buyerSchema}, {7, browserPurchaseSchema}, {8, dispatchJobsSchema}, {9, largeDemoCatalogSchema}, {10, repeatPurchaseSchema}, {11, demoDocuments}} {
+		}{{1, initialSchema}, {2, offerTermsSchema}, {3, purchaseSchema}, {4, candidateRevisionSchema}, {5, demoCatalogSchema}, {6, buyerSchema}, {7, browserPurchaseSchema}, {8, dispatchJobsSchema}, {9, largeDemoCatalogSchema}, {10, repeatPurchaseSchema}, {11, demoDocuments}, {12, demoOrderCounts}} {
 			var applied bool
 			if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM catalog_migrations WHERE version = $1)", migration.version).Scan(&applied); err != nil {
 				return err
@@ -86,6 +89,9 @@ func (s Store) Import(ctx context.Context, data ImportData) error {
 	supplier := data.Supplier
 	if supplier.ID == "" || supplier.Name == "" || supplier.SourceURL == "" || supplier.CheckedAt.IsZero() {
 		return errors.New("supplier identity, source and check time are required")
+	}
+	if profile := supplier.Profile; profile != nil && profile.OrderCount != nil && *profile.OrderCount < 0 {
+		return errors.New("supplier order count cannot be negative")
 	}
 	if len(data.Offers) == 0 {
 		return errors.New("refusing to replace catalog with an empty import")
@@ -262,7 +268,21 @@ func (s Store) matchingOffers(ctx context.Context, f Filter, pageSize int) ([]Su
 		  AND ($5 = '' OR o.unit = $5)`
 	args := []any{query, category, strings.TrimSpace(f.Destination) != "", f.SupplierID, f.Unit}
 	if pageSize > 0 {
-		statement += ` ORDER BY o.search_name COLLATE "C", o.id LIMIT $6 OFFSET $7`
+		// Only fixed SQL expressions enter ORDER BY. Offer ID breaks the final tie across pages.
+		const reviews = `NULLIF(s.profile->'reviews', 'null'::jsonb)`
+		const reviewCount = `COALESCE(jsonb_array_length(` + reviews + `), 0) DESC, `
+		statement += " ORDER BY "
+		switch f.Sort {
+		case "rating":
+			statement += `(SELECT avg((review->>'rating')::integer) FROM jsonb_array_elements(` + reviews + `) review) DESC NULLS LAST, ` + reviewCount
+		case "reviews":
+			statement += reviewCount
+		case "recent":
+			statement += `o.price_list_date DESC NULLS LAST, `
+		case "orders":
+			statement += `(s.profile->>'orderCount')::bigint DESC NULLS LAST, `
+		}
+		statement += `o.search_name COLLATE "C", o.id LIMIT $6 OFFSET $7`
 		args = append(args, pageSize, f.Offset)
 	}
 	rows, err := s.Pool.Query(ctx, statement, args...)
