@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Columns3, FolderOpen, LoaderCircle, Send, Trash2 } from 'lucide-react'
+import { PageTourButton } from '../guides/PageTour'
 import { Modal } from '../ui/Modal'
 import { RepeatPurchase } from './RepeatPurchase'
 import { CandidateEditor } from './PurchaseCandidate'
@@ -31,7 +32,7 @@ function RecentSearches() {
 function PurchaseList({ onOpen }: { onOpen: (id: string) => void }) {
   const { data, error, retry } = useLoad(listPurchases)
   return <>
-    <div className="pu-title"><div><h1>Мои закупки</h1><p>Закупки доступны в этом браузере, пока сохранены файлы cookie сайта.</p></div></div>
+    <div className="pu-title"><div><h1>Мои закупки</h1><p>Закупки доступны в этом браузере, пока сохранены файлы cookie сайта.</p></div>{(data || error) && <PageTourButton page="purchases" />}</div>
     {!data ? <Loading error={error} retry={retry} /> : data.length ? <ul className="pu-list">
       {data.map(p => <li key={p.id}><button type="button" className="pu-list-item" aria-label={p.name} onClick={() => onOpen(p.id)}>
         <span className="pu-folder"><FolderOpen size={22} aria-hidden /></span>
@@ -76,7 +77,10 @@ function PurchasePage({ id, onOpen }: { id: string; onOpen: (id: string | null) 
     finally { setDeleting(false) }
   }
   return <>
-    <button className="pu-back" onClick={() => onOpen(null)}><ArrowLeft size={16} aria-hidden />Все закупки</button>
+    <div className="guide-heading pu-page-nav">
+      <button className="pu-back" onClick={() => onOpen(null)}><ArrowLeft size={16} aria-hidden />Все закупки</button>
+      {(data || error) && <PageTourButton page="purchase" />}
+    </div>
     {!data ? <Loading error={error} retry={retry} /> : <>
       <div className="pu-title"><div><h1>{data.name}</h1>
         <p>{[contextSummary(data), candidateCount(data.candidateCount)].filter(Boolean).join(' · ')}</p>

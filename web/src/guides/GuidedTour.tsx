@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
-import './catalog-tour.css';
+import './guided-tour.css';
 
 export type TourStep = { target: string; title: string; description: string };
 
@@ -11,8 +11,7 @@ const padding = 5;
 const gap = 12;
 
 function findTarget(step: TourStep) {
-  const element = document.querySelector<HTMLElement>(step.target);
-  return element?.getClientRects().length ? element : null;
+  return Array.from(document.querySelectorAll<HTMLElement>(step.target)).find(element => element.getClientRects().length);
 }
 
 function viewport() {
@@ -27,7 +26,9 @@ function viewport() {
 function keepInView(element: HTMLElement) {
   const rect = element.getBoundingClientRect();
   const view = viewport();
-  if (rect.top < view.top + margin || rect.bottom > view.bottom - margin) {
+  const header = document.querySelector('.workspace-header:not([data-docked]) .header-inner');
+  const top = Math.max(view.top, header?.getBoundingClientRect().bottom ?? view.top);
+  if (rect.top < top + margin || rect.bottom > view.bottom - margin || rect.left < view.left || rect.right > view.right) {
     element.scrollIntoView({ behavior: 'instant', block: 'center', inline: 'nearest' });
   }
 }
@@ -78,7 +79,7 @@ function containTab(event: KeyboardEvent<HTMLDialogElement>) {
   }
 }
 
-export function CatalogTour({ steps, opener, onClose }: TourProps) {
+export function GuidedTour({ steps, opener, onClose }: TourProps) {
   const [available, setAvailable] = useState<TourStep[] | null>(null);
   const [requested, setRequested] = useState(0);
   const index = Math.min(requested, (available?.length ?? 0) - 1);

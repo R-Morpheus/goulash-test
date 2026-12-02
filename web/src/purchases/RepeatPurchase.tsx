@@ -40,7 +40,7 @@ export function RepeatPurchase({ sourceId, onOpen }: { sourceId: string; onOpen:
   }
 
   return <>
-    <button type="button" className="pu-btn" disabled={busy} onClick={repeat}
+    <button type="button" className="pu-btn" data-tour="repeat-purchase" disabled={busy} onClick={repeat}
       title="Создать новый черновик с тем же объёмом и поставщиками">
       <Repeat2 size={16} aria-hidden />{busy ? 'Создаём черновик…' : 'Повторить закупку'}
     </button>

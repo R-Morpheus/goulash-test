@@ -1,4 +1,4 @@
-import type { TourStep } from './CatalogTour';
+import type { TourStep } from '../guides/GuidedTour';
 
 export const catalogTourSteps: TourStep[] = [
   {

@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CirclePlay } from 'lucide-react';
 import Catalog from '../catalog/Catalog';
-import { CatalogTour } from '../catalog/CatalogTour';
-import { catalogTourSteps } from '../catalog/catalogTourSteps';
+import { PageTourButton, useTourActive } from '../guides/PageTour';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import { FavoritesPage } from '../favorites/FavoritesPage';
 import { useDeliveryLocation } from '../location/location';
@@ -27,7 +25,7 @@ export function App() {
   const supplierId = hash.startsWith('#supplier/') ? hash.slice('#supplier/'.length) : '';
   const inFavorites = hash === '#favorites';
   const inCatalog = !inPurchases && !inFavorites && !supplierId;
-  const [tourOpener, setTourOpener] = useState<HTMLButtonElement | null>(null);
+  const touring = useTourActive();
   const location = useDeliveryLocation();
   const { city, source, revision } = location.selection;
   const manualRevision = source === 'manual' || source === 'storage' ? revision : 0;
@@ -44,7 +42,6 @@ export function App() {
       setHash(window.location.hash);
       setRouteCity(new URLSearchParams(window.location.search).get('destination'));
       setSaving(null);
-      setTourOpener(null);
       if (window.location.hash === '#favorites' || isPurchaseRoute(window.location.hash) || window.location.hash.startsWith('#supplier/')) window.scrollTo(0, 0);
       else setOpenedCatalog(true);
     }
@@ -79,15 +76,13 @@ export function App() {
         document.getElementById('workspace')?.focus();
       }}>Перейти к содержимому</a>
       <WorkspaceHeader page={inFavorites ? 'favorites' : inPurchases ? 'purchases' : supplierId ? 'supplier' : 'catalog'}
-        location={location} selectedCount={selected} touring={!!tourOpener} onCompare={() => setCompareRequest(n => n + 1)} />
+        location={location} selectedCount={selected} touring={touring} onCompare={() => setCompareRequest(n => n + 1)} />
       <main id="workspace" className="page-width workspace" tabIndex={-1}>
         {openedCatalog && <div hidden={!inCatalog}>
           <section className="hero" aria-labelledby="page-title">
             <div className="hero-copy">
               <h1 id="page-title">Поиск поставщиков</h1>
-              <button type="button" className="hero-tour-button" aria-haspopup="dialog" onClick={event => setTourOpener(event.currentTarget)}>
-                <CirclePlay size={16} aria-hidden />Обучение
-              </button>
+              <PageTourButton page="catalog" />
             </div>
           </section>
           <Catalog preferredCity={city} cityChange={manualRevision} onSelectionCountChange={setSelected}
@@ -99,7 +94,6 @@ export function App() {
         {saving && <SavePurchaseDialog entry={saving.entry} context={saving.context} onClose={() => setSaving(null)} onOpen={openPurchase} />}
       </main>
       <Footer />
-      {tourOpener && <CatalogTour steps={catalogTourSteps} opener={tourOpener} onClose={() => setTourOpener(null)} />}
     </>
   );
 }

@@ -9,6 +9,7 @@ import { ratingLabel, rub, supplierReputation, unitLabel, type Entry, type Offer
 import { FavoriteButton } from '../favorites/FavoriteButton';
 import { favoriteSupplier } from '../favorites/favorites';
 import { SupplierDocuments } from './SupplierDocuments';
+import { PageTourButton } from '../guides/PageTour';
 import './supplier.css';
 
 type Props = { id: string; preferredCity: string; routeCity: string | null; cityChange: number; onSave: (entry: Entry, context: SearchContext) => void };
@@ -110,7 +111,7 @@ export function SupplierPage({ id, preferredCity, routeCity, cityChange, onSave 
   const profile = supplier.profile;
   const score = supplierReputation(supplier);
   return <div className="seller-page">
-    <a className="seller-back" href="#catalog"><ArrowLeft size={16} aria-hidden />В каталог</a>
+    <div className="guide-heading"><a className="seller-back" href="#catalog"><ArrowLeft size={16} aria-hidden />В каталог</a><PageTourButton page="supplier" /></div>
     <header className="seller-header">
       <div className="seller-monogram" aria-hidden>{supplier.name.split(' ').filter(word => word.length > 1).slice(0, 2).map(word => word[0].toLocaleUpperCase('ru')).join('')}</div>
       <div><div className="seller-kicker">Поставщик {profile?.demo && <span className="demo-label">Демо</span>}</div>
@@ -131,13 +132,13 @@ export function SupplierPage({ id, preferredCity, routeCity, cityChange, onSave 
           {first && <span className="seller-price">{rub(first.unitPriceKopecks)} / {unitLabel(offer.unit)}</span>}</button></li>;
       })}</ul> : <p>Предложений пока нет.</p>}
     </section>
-    <section className="seller-panel"><h2>Отзывы {score.rating !== null && <span className="review-average"><Star size={16} aria-hidden />{ratingLabel(score.rating)} / 5</span>}</h2>
+    <section className="seller-panel"><h2 data-tour="supplier-reviews">Отзывы {score.rating !== null && <span className="review-average"><Star size={16} aria-hidden />{ratingLabel(score.rating)} / 5</span>}</h2>
       {profile?.reviews.length ? <ul className="seller-reviews">{profile.reviews.map((review, i) => <li key={i}>
         <div><strong>{review.author}</strong><span aria-label={review.rating + ' из 5'}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}</span></div>
         <p>{review.text}</p></li>)}</ul> : <p className="pu-muted">Пока нет отзывов о поставщике.</p>}
     </section></div>
     <section className="seller-panel" aria-labelledby="seller-documents">
-      <h2 id="seller-documents">Документы и сертификаты</h2>
+      <h2 id="seller-documents" data-tour="supplier-documents">Документы и сертификаты</h2>
       <SupplierDocuments supplier={supplier} />
     </section>
     {profile?.demo && offers.length > 0 && <ShippingEstimate id={id} offers={offers} initialCity={initialCity} cityChange={cityChange} />}

@@ -58,3 +58,15 @@
   .tour-track span { transition: background-color 140ms ease-out; }
   @keyframes tour-appear { from { opacity: 0; } to { opacity: 1; } }
 }
+
+.guide-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem 1rem; }
+.page-tour-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .45rem; flex: none;
+  min-height: 40px; padding: 6px 12px; border: 1px solid var(--border-control); border-radius: 8px;
+  color: var(--green); background: var(--surface); font-size: .88rem; font-weight: 580;
+}
+.page-tour-button:hover { border-color: var(--border-hover); background: var(--surface-hover); }
+.favorite-heading { margin-bottom: 1.15rem; }
+.favorites-page .favorite-heading h1, .pu-page-nav .pu-back { margin: 0; }
+.pu-page-nav { margin-bottom: 1.25rem; }
+@media (max-width: 740px) { .page-tour-button { min-height: 44px; } }

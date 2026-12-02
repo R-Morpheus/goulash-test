@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Heart, MapPin, Package, ShoppingCart, Store } from 'lucide-react';
+import { PageTourButton } from '../guides/PageTour';
 import { cityLabel } from '../location/destinations';
 import { CatalogRequestError, getOffer, getSupplier } from '../offers/api';
 import { OfferDialog } from '../offers/OfferDialog';
@@ -83,7 +84,7 @@ export function FavoritesPage({ preferredCity, onSave }: Props) {
   }
 
   return <section className="favorites-page">
-    <h1>Избранное</h1>
+    <div className="guide-heading favorite-heading"><h1>Избранное</h1><PageTourButton page="favorites" /></div>
     <div className="favorite-filters" role="group" aria-label="Что показать в избранном">
       {(['offer', 'supplier'] as const).map(type => <button key={type} type="button" aria-pressed={kind === type}
         onClick={() => { setKind(type); setLimit(12); }}>
