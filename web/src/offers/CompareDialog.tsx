@@ -119,8 +119,9 @@ export function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, 
           <thead><tr>
             <th scope="col">Условия</th>
             {entries.map((entry, index) => <th scope="col" key={entry.offer.id}>
-              {entry.supplier?.profile?.demo && <span className="om-demo-tag">Демо</span>}
-              <div className="om-column-title"><strong><a className="om-name-link" href={'#supplier/' + encodeURIComponent(entry.offer.supplierId)} onClick={onNavigate}>{supplierName(entry)}</a></strong>
+              <div className="om-column-title">
+                {entry.supplier?.profile?.demo && <span className="om-demo-tag">Демо</span>}
+                <strong><a className="om-name-link" href={'#supplier/' + encodeURIComponent(entry.offer.supplierId)} onClick={onNavigate}>{supplierName(entry)}</a></strong>
                 {onRemove && <button type="button" className="om-remove" title="Убрать из сравнения"
                   data-tour={index === 0 ? 'comparison-supplier' : undefined}
                   aria-label={'Убрать из сравнения: ' + supplierName(entry)}

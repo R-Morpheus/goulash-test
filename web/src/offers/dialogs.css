@@ -76,7 +76,7 @@
 .om-count { margin-right: auto; font-size: .88rem; font-weight: 600; color: var(--green); }
 p.om-price-hint { margin: 0; padding: 0 1.8rem .75rem; flex: none; }
 .om-table thead th:first-child { left: 0; z-index: 3; box-shadow: 1px 0 var(--line); }
-.om-demo-tag { display: inline-block; font-size: .75rem; padding: 1px 7px; color: var(--warm-text); background: var(--warm-surface); border-radius: 6px; margin-bottom: 5px; }
+.om-demo-tag { justify-self: start; font-size: .75rem; padding: 1px 7px; color: var(--warm-text); background: var(--warm-surface); border-radius: 6px; }
 .om-name-link { color: inherit; text-decoration-color: var(--border-hover); text-underline-offset: .15em; }
 .om-name-link:hover { color: var(--accent-text); }
 .om-swap { display: inline-flex; gap: .35rem; align-items: center; padding: .3rem .6rem; border: 1px solid var(--border-control); border-radius: .45rem; color: var(--green); background: var(--surface); font: inherit; font-size: .84rem; font-weight: 560; min-height: 32px; }
@@ -95,9 +95,10 @@ p.om-price-hint { margin: 0; padding: 0 1.8rem .75rem; flex: none; }
   .om-table tbody th { width: 7rem; }
 }
 
-.om-column-title { display: flex; align-items: flex-start; justify-content: space-between; gap: .45rem; }
-.om-column-title strong { align-self: center; }
-.om-remove { flex: none; display: grid; place-items: center; min-width: 32px; min-height: 32px; padding: 4px; border: 1px solid var(--border-control); border-radius: 7px; color: var(--muted); background: var(--surface); }
+.om-column-title { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: .3rem .5rem; }
+.om-column-title:has(.om-remove) { grid-template-columns: minmax(0, 1fr) auto; }
+.om-demo-tag + strong { grid-column: 1 / -1; grid-row: 2; }
+.om-remove { grid-column: 2; grid-row: 1; display: grid; place-items: center; min-width: 32px; min-height: 32px; padding: 4px; border: 1px solid var(--border-control); border-radius: 7px; color: var(--muted); background: var(--surface); }
 .om-remove:hover { color: var(--danger-text); background: var(--danger-surface); border-color: currentColor; }
 .om-comparison-empty { text-align: center; padding: 2rem 1rem 2.5rem; border-top: 1px solid var(--line); }
 .om-comparison-empty a { margin-top: 12px; text-decoration: none; }
