@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { Check, Columns3, LayoutGrid, List, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react';
 import { useCatalogResults } from './useCatalogResults';
 import { readResultPreferences, ResultControls } from './ResultControls';
@@ -44,8 +44,14 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
   const query = queryString({ ...applied, destination });
   const urlQuery = queryString(applied);
   const { result, visibleEntries, hasMore, loadMore, retry } = useCatalogResults(query, preferences);
-  const recommendationQuery = !comparisonPage && (applied.q.trim() || applied.category) ? query : null;
-  const recommendations = useRecommendations(recommendationQuery);
+  const recommendationQuery = applied.q.trim() || applied.category ? query : null;
+  const recommendations = useRecommendations(recommendationQuery, !comparisonPage);
+  const knownOffers = useMemo(() => {
+    const byId = new Map<string, Entry>();
+    for (const entry of recommendations.items) byId.set(entry.offer.id, entry);
+    for (const entry of result?.entries ?? []) byId.set(entry.offer.id, entry);
+    return byId;
+  }, [result?.entries, recommendations.items]);
 
   useEffect(() => {
     // Restore the search behind an existing comparison when opening a bare bookmark.
@@ -83,15 +89,14 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
 
   useEffect(() => {
     if (!result || result.failed || !selected.length) return;
-    const available = new Set(result.entries.map(entry => entry.offer.id));
-    if (selected.every(id => available.has(id))) return;
+    if (selected.every(id => knownOffers.has(id))) return;
     if (result.nextOffset) {
       if (!result.paging) void loadMore();
     } else {
       // The server completed this search. Only now can a withdrawn offer be removed.
-      onSelectionChange(current => ({ ...current, ids: current.ids.filter(id => available.has(id)) }));
+      onSelectionChange(current => ({ ...current, ids: current.ids.filter(id => knownOffers.has(id)) }));
     }
-  }, [result, selected, loadMore, onSelectionChange]);
+  }, [result, selected, loadMore, onSelectionChange, knownOffers]);
 
   function apply(next: Filters, reset = false) {
     const filters = { ...next, q: next.q.trim(), quantity: next.quantity ? String(Number(next.quantity)) : '' };
@@ -133,7 +138,16 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
   const detail = openOffer?.query === query ? openOffer.entry : null;
   const recommendedOffers = new Set(recommendations.items.map(entry => entry.offer.id));
   const openDetails = (entry: Entry) => setOpenOffer({ query, entry });
-  const compared = selected.flatMap(id => entries.filter(item => item.offer.id === id));
+  const compared = selected.flatMap(id => {
+    const entry = knownOffers.get(id);
+    return entry ? [entry] : [];
+  });
+  const selectedSuppliers = new Set(compared.map(item => item.offer.supplierId));
+  function compareDisabledReason(entry: Entry) {
+    if (selected.includes(entry.offer.id)) return;
+    if (compared.length !== selected.length) return 'Загружаем выбранных поставщиков';
+    if (selected.length >= 10 && !selectedSuppliers.has(entry.offer.supplierId)) return 'Можно сравнить до десяти поставщиков';
+  }
   const supplierIds = new Set<string>();
   const distinctOffers = visibleEntries.filter(({ offer }) => {
     if (supplierIds.has(offer.supplierId)) return false;
@@ -149,8 +163,8 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
   function toggle(entry: Entry) {
     setSelected(current => {
       if (current.includes(entry.offer.id)) return current.filter(id => id !== entry.offer.id);
-      const previous = entries.find(item => item.offer.supplierId === entry.offer.supplierId && current.includes(item.offer.id));
-      if (previous) return current.map(id => id === previous.offer.id ? entry.offer.id : id);
+      const previous = current.find(id => knownOffers.get(id)?.offer.supplierId === entry.offer.supplierId);
+      if (previous) return current.map(id => id === previous ? entry.offer.id : id);
       return current.length < 10 ? [...current, entry.offer.id] : current;
     });
   }
@@ -207,7 +221,8 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
             onClick={() => apply(example.filters)}>{example.label}</button>)}
         </div>
       </section>
-      {recommendationQuery && entries.length > 0 && <Recommendations selection={recommendations} onDetails={openDetails} />}
+      {recommendationQuery && entries.length > 0 && <Recommendations selection={recommendations} selected={selected}
+        compareDisabledReason={compareDisabledReason} onToggle={toggle} onSave={save} onDetails={openDetails} />}
       <section className="results-section" aria-labelledby="results-title" aria-busy={!result}>
         <div className="results-toolbar">
           <div className="results-heading"><h2 id="results-title">Предложения</h2>
@@ -241,7 +256,7 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
             <button type="button" className="details-button" onClick={retry}>Повторить поиск</button></div>
         ) : visibleEntries.length ? (
           <div className="offers-grid" data-view={view}>{visibleEntries.map(entry =>
-            <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} limitReached={selected.length >= 10 && !compared.some(item => item.offer.supplierId === entry.offer.supplierId)}
+            <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} compareDisabledReason={compareDisabledReason(entry)}
               recommended={recommendedOffers.has(entry.offer.id)} showPriceDate={preferences.sort === 'recent'}
               onToggle={() => toggle(entry)} onDetails={() => openDetails(entry)} onSave={() => save(entry)} />)}</div>
         ) : (

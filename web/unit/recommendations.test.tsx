@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import type { ComparisonSelection } from '../src/catalog/comparisonSelection';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import Catalog from '../src/catalog/Catalog';
@@ -51,4 +53,44 @@ it('keeps catalog results when the shortlist fails, retries and opens a recommen
   expect(within(detail).getByRole('link', { name: otherSupplier.contactEmail })).toBeTruthy();
   fireEvent.click(within(detail).getByRole('button', { name: 'Добавить в закупку' }));
   expect(save).toHaveBeenCalledWith(expect.objectContaining({ offer: outsideOffer }), expect.objectContaining({ destination: 'kazan' }));
+});
+
+it('saves and compares a recommended offer outside the visible batch and replaces the same supplier at the limit', async () => {
+  const suppliers = Array.from({ length: 10 }, (_, n) => ({ ...supplier, id: 's-' + n, name: 'Поставщик ' + n }));
+  const offers = suppliers.map(company => ({ ...offer, id: 'o-' + company.id, supplierId: company.id }));
+  const outside = { ...offer, id: 'recommended', name: 'Другой товар', supplierId: suppliers[0].id };
+  const extraSupplier = { ...supplier, id: 'extra', name: 'Ещё поставщик' };
+  const extra = { ...offer, id: 'extra-offer', supplierId: extraSupplier.id };
+  const fetcher = vi.fn<typeof fetch>(async url => Response.json(String(url).includes('/recommendations?')
+    ? { items: [
+      { supplier: suppliers[0], offer: outside, reasons: ['Подходит фасовка.'], caveats: [] },
+      { supplier: extraSupplier, offer: extra, reasons: ['Подходит товар.'], caveats: [] },
+    ] }
+    : { items: offers, suppliers: Object.fromEntries(suppliers.map(company => [company.id, company])), nextOffset: 40 }));
+  vi.stubGlobal('fetch', fetcher);
+  const save = vi.fn();
+  function Search({ comparisonPage }: { comparisonPage: boolean }) {
+    const [selection, select] = useState<ComparisonSelection>({ ids: offers.map(item => item.id), query: 'q=какао' });
+    return <Catalog preferredCity="kazan" cityChange={0} comparisonPage={comparisonPage} selection={selection}
+      onSelectionChange={select} onSave={save} />;
+  }
+  const { rerender } = render(<Search comparisonPage={false} />);
+  const region = await screen.findByRole('region', { name: 'С кем связаться' });
+  const control = await within(region).findByRole<HTMLButtonElement>('button', { name: 'В сравнение: Поставщик 0' });
+  const addExtra = within(region).getByRole<HTMLButtonElement>('button', { name: 'В сравнение: Ещё поставщик' });
+  expect(addExtra.disabled).toBe(true);
+  fireEvent.click(await within(region).findByRole('button', { name: 'В закупку: Поставщик 0' }));
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ offer: outside }), expect.objectContaining({ destination: 'kazan' }));
+  fireEvent.click(control);
+  expect(control.getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getAllByRole<HTMLInputElement>('checkbox')[0].checked).toBe(false);
+  expect(addExtra.disabled).toBe(true);
+  rerender(<Search comparisonPage />);
+  const columns = await screen.findAllByRole('columnheader');
+  expect(columns).toHaveLength(11);
+  expect(columns[1].textContent).toContain(outside.name);
+  rerender(<Search comparisonPage={false} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'В сравнение: Поставщик 0' }));
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'В сравнение: Ещё поставщик' }).disabled).toBe(false);
+  expect(fetcher.mock.calls.every(([url]) => !String(url).includes('offset='))).toBe(true);
 });

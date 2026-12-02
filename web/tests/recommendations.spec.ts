@@ -52,3 +52,30 @@ test('для категории объясняется выбор по ассо�
   await first.getByRole('button', { name: /Условия и контакты/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 });
+
+test('из рекомендации можно сохранить точное предложение и включить его в сравнение', async ({ page }) => {
+  await page.goto('/?q=какао&destination=kazan&unit=kg&quantity=10#catalog');
+  const first = page.getByRole('region', { name: 'С кем связаться' }).getByRole('listitem').first();
+  const supplier = await first.getByRole('heading', { level: 3 }).innerText();
+  await first.getByRole('button', { name: 'В закупку: ' + supplier }).click();
+  const dialog = page.getByRole('dialog', { name: 'Сохранить в закупку' });
+  await expect(dialog).toContainText(supplier);
+  await expect(dialog).toContainText('10 кг');
+  const product = await first.locator('.recommendation-product').innerText();
+  const created = page.waitForResponse(r => r.url().endsWith('/api/v1/purchases') && r.request().method() === 'POST');
+  await dialog.getByRole('button', { name: 'Создать и добавить' }).click();
+  const response = await created;
+  expect(response.status()).toBe(201);
+  const path = '/api/v1/purchases/' + (await response.json()).id;
+  try {
+    expect(await (await page.request.get(path)).json()).toMatchObject({
+      quantity: 10, unit: 'kg', destination: 'kazan',
+      candidates: [{ offer: { name: product }, supplier: { name: supplier } }],
+    });
+    await dialog.getByRole('button', { name: 'Продолжить поиск' }).click();
+    await first.getByRole('button', { name: 'В сравнение: ' + supplier }).click();
+    await expect(first.getByRole('button', { name: 'В сравнение: ' + supplier })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('navigation').getByRole('link', { name: /^Сравнение/ }).click();
+    await expect(page.getByRole('columnheader').getByRole('link', { name: supplier })).toBeVisible();
+  } finally { await page.request.delete(path); }
+});

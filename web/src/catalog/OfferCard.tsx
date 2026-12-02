@@ -6,8 +6,8 @@ import { FavoriteButton } from '../favorites/FavoriteButton';
 import { favoriteOffer } from '../favorites/favorites';
 import './cards.css';
 
-export function OfferCard({ entry, checked, limitReached, recommended, showPriceDate, onToggle, onDetails, onSave }: {
-  entry: Entry; checked: boolean; limitReached: boolean; recommended: boolean; showPriceDate: boolean; onToggle: () => void; onDetails: () => void; onSave: () => void;
+export function OfferCard({ entry, checked, compareDisabledReason, recommended, showPriceDate, onToggle, onDetails, onSave }: {
+  entry: Entry; checked: boolean; compareDisabledReason?: string; recommended: boolean; showPriceDate: boolean; onToggle: () => void; onDetails: () => void; onSave: () => void;
 }) {
   const { offer, supplier } = entry;
   const name = supplierName(entry);
@@ -26,8 +26,8 @@ export function OfferCard({ entry, checked, limitReached, recommended, showPrice
           <span className="supplier-mark" data-supplier={offer.supplierId} aria-hidden="true">{initials}</span>
           <a className="supplier-name" href={'#supplier/' + encodeURIComponent(offer.supplierId)}>{name}</a>
         </div>
-        <label className="compare-check" title={limitReached && !checked ? 'Можно сравнить до десяти поставщиков' : undefined}>
-          <input type="checkbox" checked={checked} disabled={limitReached && !checked} onChange={onToggle}
+        <label className="compare-check" title={compareDisabledReason}>
+          <input type="checkbox" checked={checked} disabled={!!compareDisabledReason} onChange={onToggle}
             aria-label={`В сравнение: ${name}, ${offer.name}`} />
           <span>В сравнение</span>
         </label>

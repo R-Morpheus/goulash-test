@@ -15,7 +15,12 @@
 .recommendation-price strong { color: var(--green); font-size: 1.12rem; white-space: nowrap; }
 .recommendation-reasons, .recommendation-caveats { font-size: .85rem; line-height: 1.45; }
 .recommendation-caveats { color: var(--warm-text); }
-.recommendation-contact { min-height: 36px; margin-top: auto; padding: 4px 0; color: var(--green); font-size: .86rem; font-weight: 620; }
+.recommendation-actions { display: grid; gap: 5px; margin-top: auto; padding-top: 3px; }
+.recommendation-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.recommendation-buttons .details-button { justify-content: center; padding-inline: .6rem; }
+.recommendation-compare[aria-pressed=true] { border-color: var(--green); color: var(--green); background: var(--surface-accent); }
+.recommendation-compare:disabled { background: var(--disabled-surface); color: var(--disabled-text); }
+.recommendation-contact { width: fit-content; min-height: 36px; padding: 4px 0; color: var(--green); font-size: .86rem; font-weight: 620; }
 .recommendation-contact:hover, .recommendation-method summary:hover { text-decoration: underline; }
 .recommendation-method { margin-top: 12px; }
 .recommendation-method summary { width: fit-content; color: var(--muted); font-size: .83rem; cursor: pointer; }
@@ -24,7 +29,7 @@
 .recommendation-badge { display: inline-flex; gap: 5px; align-items: center; border-radius: 6px; padding: 2px 7px; background: var(--surface-accent); color: var(--green); font-size: .76rem; font-weight: 600; }
 @media (max-width: 840px) {
   .recommendation-list { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
-  .recommendation-contact { min-height: 44px; }
+  .recommendation-contact, .recommendation-buttons button { min-height: 44px; }
 }
 .recommendation-more { display: none; }
 @media (max-width: 620px) {

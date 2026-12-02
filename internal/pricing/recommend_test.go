@@ -149,7 +149,7 @@ func TestRecommendStableDistinctSuppliersAndTieBreaks(t *testing.T) {
 		if ids := recIDs(result); !slices.Equal(ids, []string{"z", "b", "c"}) || result[0].Offer.ID != "z-product" {
 			t.Fatalf("ties must be stable and contain up to three suppliers: %+v", result)
 		}
-		if !slices.Contains(result[0].Reasons, "Оценка 4,7 из 5, отзывов — 3.") {
+		if !slices.Contains(result[0].Reasons, "При равных условиях учитываем высокую оценку покупателей.") {
 			t.Fatalf("positive tie-break should cite actual reviews: %v", result[0].Reasons)
 		}
 		slices.Reverse(rows)

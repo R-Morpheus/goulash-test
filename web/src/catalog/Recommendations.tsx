@@ -1,15 +1,20 @@
 import { useId, useState } from 'react';
-import { ArrowUpRight, ChevronDown, ListChecks } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, Columns3, ListChecks, ShoppingCart } from 'lucide-react';
+import { RatingLink } from '../offers/Reputation';
 import { rub, unitLabel, type Entry } from '../offers/model';
 import type { useRecommendations } from './useRecommendations';
 import './recommendations.css';
 
 type Props = {
   selection: ReturnType<typeof useRecommendations>;
+  selected: string[];
+  compareDisabledReason: (entry: Entry) => string | undefined;
+  onToggle: (entry: Entry) => void;
+  onSave: (entry: Entry) => void;
   onDetails: (entry: Entry) => void;
 };
 
-export function Recommendations({ selection, onDetails }: Props) {
+export function Recommendations({ selection, selected, compareDisabledReason, onToggle, onSave, onDetails }: Props) {
   const { items, loading, failed, retry } = selection;
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
@@ -28,6 +33,8 @@ export function Recommendations({ selection, onDetails }: Props) {
         <ol className="recommendation-list" id={listId} data-expanded={expanded}>
           {items.map((entry, index) => {
             const { offer, supplier, reasons, caveats } = entry;
+            const checked = selected.includes(offer.id);
+            const disabledReason = compareDisabledReason(entry);
             const delivered = offer.delivery?.totalWithDeliveryKopecks;
             return <li key={supplier.id}>
               <div className="recommendation-identity">
@@ -35,6 +42,7 @@ export function Recommendations({ selection, onDetails }: Props) {
                 <h3>{supplier.name}</h3>
                 {supplier.profile?.demo && <span className="demo-label">Демо</span>}
               </div>
+              <RatingLink supplier={supplier} />
               <p className="recommendation-product">{offer.name}</p>
               {offer.quote && <div className="recommendation-price">
                 <strong>{delivered != null ? '≈ ' + rub(delivered) : rub(offer.quote.totalKopecks)}</strong>
@@ -42,10 +50,22 @@ export function Recommendations({ selection, onDetails }: Props) {
               </div>}
               <p className="recommendation-reasons">{reasons.join(' ')}</p>
               {!!caveats?.length && <p className="recommendation-caveats">{caveats.join(' ')}</p>}
-              <button type="button" className="recommendation-contact" onClick={() => onDetails(entry)}
-                aria-label={'Условия и контакты: ' + supplier.name}>
-                Условия и контакты <ArrowUpRight size={15} aria-hidden />
-              </button>
+              <div className="recommendation-actions">
+                <button type="button" className="recommendation-contact" onClick={() => onDetails(entry)}
+                  aria-label={'Условия и контакты: ' + supplier.name}>
+                  Условия и контакты <ArrowUpRight size={15} aria-hidden />
+                </button>
+                <div className="recommendation-buttons">
+                  <button type="button" className="details-button save-offer-button" onClick={() => onSave(entry)}
+                    aria-label={'В закупку: ' + supplier.name}><ShoppingCart size={15} aria-hidden />В закупку</button>
+                  <button type="button" className="details-button recommendation-compare" aria-pressed={checked}
+                    aria-label={'В сравнение: ' + supplier.name} disabled={!!disabledReason}
+                    title={disabledReason} onClick={() => onToggle(entry)}>
+                    {checked ? <Check size={15} aria-hidden /> : <Columns3 size={15} aria-hidden />}
+                    {checked ? 'В сравнении' : 'В сравнение'}
+                  </button>
+                </div>
+              </div>
             </li>;
           })}
         </ol>

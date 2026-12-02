@@ -251,8 +251,7 @@ func explain(c rankedOffer, lot Lot, match matchStrength, compareCost bool, cove
 		caveats = append(caveats, "Выберите город, чтобы проверить условия доставки.")
 	}
 	if c.reviewAverage >= 4.5 {
-		rating := strings.ReplaceAll(fmt.Sprintf("%.1f", c.reviewAverage), ".", ",")
-		reasons = append(reasons, fmt.Sprintf("Оценка %s из 5, отзывов — %d.", rating, len(c.supplier.Profile.Reviews)))
+		reasons = append(reasons, "При равных условиях учитываем высокую оценку покупателей.")
 	}
 	return reasons, caveats
 }
