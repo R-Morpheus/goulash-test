@@ -9,7 +9,7 @@
     "test:e2e": "playwright test",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint . --max-warnings=0 && stylelint \"src/**/*.css\" --max-warnings 0",
+    "lint": "eslint . --max-warnings=0 && stylelint \"{public,src}/**/*.css\" --max-warnings 0",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
