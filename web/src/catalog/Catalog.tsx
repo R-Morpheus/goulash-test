@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetSta
 import { Check, Columns3, LayoutGrid, List, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react';
 import { useCatalogResults } from './useCatalogResults';
 import { rememberSearch } from './recentSearches';
+import { Recommendations } from './Recommendations';
+import { useRecommendations } from './useRecommendations';
 import type { ComparisonSelection } from './comparisonSelection';
 import { ComparisonPage } from '../offers/ComparisonPage';
 import { CompareDialog } from '../offers/CompareDialog';
@@ -33,13 +35,15 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
   const [draft, setDraft] = useState(applied);
   const selected = selection.ids;
   const [view, setView] = useState(savedView);
-  const [detailId, setDetailId] = useState('');
+  const [openOffer, setOpenOffer] = useState<{ query: string; entry: Entry } | null>(null);
   const [comparing, setComparing] = useState(false);
   const lastCityChange = useRef(cityChange);
   const destination = applied.destination ?? preferredCity;
   const query = queryString({ ...applied, destination });
   const urlQuery = queryString(applied);
   const { result, loadMore, retry } = useCatalogResults(query);
+  const recommendationQuery = !comparisonPage && (applied.q.trim() || applied.category) ? query : null;
+  const recommendations = useRecommendations(recommendationQuery);
 
   useEffect(() => {
     // Restore the search behind an existing comparison when opening a bare bookmark.
@@ -64,7 +68,7 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
       setDraft(restored);
       setApplied(restored);
       onSelectionChange({ query: queryString(restored), ids: [] });
-      setDetailId('');
+      setOpenOffer(null);
       setComparing(false);
     }
     window.addEventListener('popstate', restore);
@@ -100,7 +104,7 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
       else if (url.href !== window.location.href) window.history.replaceState(null, '', url);
       setSelected([]);
       setComparing(false);
-      setDetailId('');
+      setOpenOffer(null);
     }
     if (nextQuery === urlQuery && (result?.failed || reset)) retry();
     setDraft(filters);
@@ -113,7 +117,7 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
   }
 
   function save(entry: Entry) {
-    setDetailId('');
+    setOpenOffer(null);
     onSave(entry, {
       query: applied.q.trim(),
       destination,
@@ -122,7 +126,9 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
   }
 
   const entries = result?.entries ?? [];
-  const detail = entries.find(entry => entry.offer.id === detailId);
+  const detail = openOffer?.query === query ? openOffer.entry : null;
+  const recommendedOffers = new Set(recommendations.items.map(entry => entry.offer.id));
+  const openDetails = (entry: Entry) => setOpenOffer({ query, entry });
   const compared = selected.flatMap(id => entries.filter(item => item.offer.id === id));
   const supplierIds = new Set<string>();
   const distinctOffers = entries.filter(({ offer }) => {
@@ -196,6 +202,7 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
             onClick={() => apply(example.filters)}>{example.label}</button>)}
         </div>
       </section>
+      {recommendationQuery && entries.length > 0 && <Recommendations selection={recommendations} onDetails={openDetails} />}
       <section className="results-section" aria-labelledby="results-title" aria-busy={!result}>
         <div className="results-toolbar">
           <div className="results-heading"><h2 id="results-title">Предложения</h2>
@@ -229,7 +236,7 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
         ) : entries.length ? (
           <div className="offers-grid" data-view={view}>{entries.map(entry =>
             <OfferCard key={entry.offer.id} entry={entry} checked={selected.includes(entry.offer.id)} limitReached={selected.length >= 10 && !compared.some(item => item.offer.supplierId === entry.offer.supplierId)}
-              onToggle={() => toggle(entry)} onDetails={() => setDetailId(entry.offer.id)} onSave={() => save(entry)} />)}</div>
+              recommended={recommendedOffers.has(entry.offer.id)} onToggle={() => toggle(entry)} onDetails={() => openDetails(entry)} onSave={() => save(entry)} />)}</div>
         ) : (
           <div className="catalog-state"><SearchX size={28} aria-hidden="true" /><h3>Предложений не найдено</h3>
             <p>Попробуйте другое название товара или посмотрите предложения по всем направлениям.</p>
@@ -243,7 +250,7 @@ export default function Catalog({ preferredCity, cityChange, comparisonPage, sel
         </div>}
         {selected.length === 10 && <p className="selection-limit" role="status"><Check size={15} aria-hidden="true" /> Выбраны 10 поставщиков. Их можно заменить в таблице сравнения.</p>}
       </section>
-      {detail && <OfferDialog entry={detail} onClose={() => setDetailId('')} onSave={() => save(detail)} />}
+      {detail && <OfferDialog entry={detail} onClose={() => setOpenOffer(null)} onSave={() => save(detail)} />}
       {comparing && result && !result.failed && <CompareDialog {...table} onClose={() => setComparing(false)} />}
     </div>
   );

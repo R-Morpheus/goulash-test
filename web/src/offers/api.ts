@@ -32,3 +32,13 @@ export async function searchCatalog(query: string, signal: AbortSignal): Promise
   const page = await searchCatalogPage(query, signal, 100);
   return page.entries;
 }
+
+export interface RecommendedOffer extends Entry {
+  supplier: Supplier;
+  reasons: string[];
+  caveats?: string[];
+}
+
+export function getRecommendations(query: string, signal: AbortSignal) {
+  return readJSON<{ items: RecommendedOffer[] }>('/api/v1/recommendations?' + query, signal);
+}

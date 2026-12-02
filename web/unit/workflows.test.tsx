@@ -8,16 +8,18 @@ import { offer, supplier } from './fixtures'
 it('keeps the most recent catalogue results when an old request resolves last', async () => {
   let finishPrevious!: (response: Response) => void
   const previous = new Promise<Response>(resolve => { finishPrevious = resolve })
-  const fetcher = vi.fn<typeof fetch>().mockReturnValueOnce(previous).mockResolvedValueOnce(Response.json({
+  const catalogFetch = vi.fn<typeof fetch>().mockReturnValueOnce(previous).mockResolvedValueOnce(Response.json({
     items: [{ ...offer, name: 'Свежая партия' }], suppliers: { spring: supplier },
   }))
+  const fetcher = vi.fn<typeof fetch>((url, options) => String(url).startsWith('/api/v1/recommendations?')
+    ? Promise.resolve(Response.json({ items: [] })) : catalogFetch(url, options))
   vi.stubGlobal('fetch', fetcher)
   render(<Catalog preferredCity="kazan" cityChange={0} comparisonPage={false} selection={{ query: '', ids: [] }} onSelectionChange={vi.fn()} onSave={vi.fn()} />)
   fireEvent.change(screen.getByLabelText('Что закупаем'), { target: { value: 'Свежая партия' } })
   fireEvent.click(screen.getByRole('button', { name: 'Найти' }))
   const current = await screen.findByRole('article')
   expect(current.textContent).toContain('Свежая партия')
-  expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true)
+  expect(catalogFetch.mock.calls[0][1]?.signal?.aborted).toBe(true)
   await act(async () => finishPrevious(Response.json({ items: [offer], suppliers: { spring: supplier } })))
   expect(screen.getAllByRole('article')).toHaveLength(1)
   expect(screen.getByRole('article').textContent).toContain('Свежая партия')

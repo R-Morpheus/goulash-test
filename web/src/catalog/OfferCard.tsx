@@ -1,4 +1,4 @@
-import { ShoppingCart, CalendarDays, ExternalLink, MapPin, Truck } from 'lucide-react';
+import { ShoppingCart, CalendarDays, ExternalLink, ListChecks, MapPin, Truck } from 'lucide-react';
 import { cityLabel } from '../location/destinations';
 import { formatDate, rub, supplierName, unitLabel, type Entry } from '../offers/model';
 import { Reputation } from '../offers/Reputation';
@@ -6,8 +6,8 @@ import { FavoriteButton } from '../favorites/FavoriteButton';
 import { favoriteOffer } from '../favorites/favorites';
 import './cards.css';
 
-export function OfferCard({ entry, checked, limitReached, onToggle, onDetails, onSave }: {
-  entry: Entry; checked: boolean; limitReached: boolean; onToggle: () => void; onDetails: () => void; onSave: () => void;
+export function OfferCard({ entry, checked, limitReached, recommended, onToggle, onDetails, onSave }: {
+  entry: Entry; checked: boolean; limitReached: boolean; recommended: boolean; onToggle: () => void; onDetails: () => void; onSave: () => void;
 }) {
   const { offer, supplier } = entry;
   const name = supplierName(entry);
@@ -41,6 +41,7 @@ export function OfferCard({ entry, checked, limitReached, onToggle, onDetails, o
         {offer.quoteReason && <span className="quote-reason">{offer.quoteReason}</span>}
       </div>
       <div className="card-supplier-facts">
+        {recommended && <span className="recommendation-badge" title="Рекомендовано для текущего запроса"><ListChecks size={14} aria-hidden />В подборке</span>}
         <span className="warehouse-line"><MapPin size={15} aria-hidden />{supplier?.profile?.warehouseCity ? 'Склад · ' + cityLabel(supplier.profile.warehouseCity) : 'Склад уточняется'}</span>
         <Reputation supplier={supplier} />
       </div>
