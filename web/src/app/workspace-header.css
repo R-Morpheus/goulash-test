@@ -84,7 +84,7 @@
 #root:has(.workspace-header[data-moving]) { overflow-anchor: none; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .workspace-header ~ .workspace, .workspace-header ~ .site-footer .footer-inner {
+  .workspace-header[data-moving] ~ .workspace, .workspace-header[data-moving] ~ .site-footer .footer-inner {
     transition: margin-inline-start 200ms cubic-bezier(.25,.65,.35,1);
   }
 }
