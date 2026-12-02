@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { searchCatalogPage } from '../offers/api';
 import type { Entry } from '../offers/model';
 
@@ -26,7 +26,7 @@ export function useCatalogResults(query: string) {
     };
   }, [query, attempt]);
 
-  async function loadMore() {
+  const loadMore = useCallback(async () => {
     if (!result?.nextOffset || pendingPage.current) return;
     const offset = result.nextOffset;
     const request = new AbortController();
@@ -46,7 +46,7 @@ export function useCatalogResults(query: string) {
     } finally {
       if (pendingPage.current === request) pendingPage.current = null;
     }
-  }
+  }, [query, result]);
 
   return { result, loadMore, retry: () => setAttempt(n => n + 1) };
 }

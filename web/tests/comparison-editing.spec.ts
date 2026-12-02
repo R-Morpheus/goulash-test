@@ -30,6 +30,7 @@ test('удаление колонок пересчитывает сравнен�
   await remove(names[2]).press('Enter');
   await expect(dialog.getByRole('heading', { name: 'Сравнение пусто' })).toBeVisible();
   await expect(dialog.getByRole('table')).toHaveCount(0);
+  await expect(dialog.getByRole('link', { name: 'Перейти в каталог' })).toHaveAttribute('href', '#catalog');
   const add = dialog.getByRole('button', { name: 'Добавить поставщика', exact: true });
   await expect(add).toBeFocused();
   await add.press('Enter');

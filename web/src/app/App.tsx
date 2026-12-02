@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import Catalog from '../catalog/Catalog';
 import { PageTourButton, useTourActive } from '../guides/PageTour';
+import { queryString, readFilters } from '../catalog/filters';
+import { readComparisonSelection, storeComparisonSelection } from '../catalog/comparisonSelection';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import { FavoritesPage } from '../favorites/FavoritesPage';
 import { useDeliveryLocation } from '../location/location';
@@ -15,8 +17,8 @@ function isPurchaseRoute(hash: string) {
 }
 
 export function App() {
-  const [selected, setSelected] = useState(0);
-  const [compareRequest, setCompareRequest] = useState(0);
+  const [selection, setSelection] = useState(readComparisonSelection);
+  useEffect(() => storeComparisonSelection(selection), [selection]);
   const [routeCity, setRouteCity] = useState(() => new URLSearchParams(window.location.search).get('destination'));
 
   const [hash, setHash] = useState(() => window.location.hash);
@@ -24,12 +26,13 @@ export function App() {
   const inPurchases = isPurchaseRoute(hash);
   const supplierId = hash.startsWith('#supplier/') ? hash.slice('#supplier/'.length) : '';
   const inFavorites = hash === '#favorites';
-  const inCatalog = !inPurchases && !inFavorites && !supplierId;
+  const inComparison = hash === '#comparison';
+  const inCatalog = !inPurchases && !inFavorites && !supplierId && !inComparison;
   const touring = useTourActive();
   const location = useDeliveryLocation();
   const { city, source, revision } = location.selection;
   const manualRevision = source === 'manual' || source === 'storage' ? revision : 0;
-  const [openedCatalog, setOpenedCatalog] = useState(inCatalog);
+  const [openedCatalog, setOpenedCatalog] = useState(inCatalog || inComparison);
   const purchaseId = inPurchases ? hash.slice('#purchases/'.length) || null : null;
 
   useEffect(() => {
@@ -42,8 +45,9 @@ export function App() {
       setHash(window.location.hash);
       setRouteCity(new URLSearchParams(window.location.search).get('destination'));
       setSaving(null);
-      if (window.location.hash === '#favorites' || isPurchaseRoute(window.location.hash) || window.location.hash.startsWith('#supplier/')) window.scrollTo(0, 0);
-      else setOpenedCatalog(true);
+      const otherWorkspace = window.location.hash === '#favorites' || isPurchaseRoute(window.location.hash) || window.location.hash.startsWith('#supplier/');
+      if (!otherWorkspace) setOpenedCatalog(true);
+      if (otherWorkspace || window.location.hash === '#comparison') window.scrollTo(0, 0);
     }
     if (window.location.hash === '#account') navigate();
     window.addEventListener('hashchange', navigate);
@@ -62,6 +66,9 @@ export function App() {
       window.history.replaceState(null, '', url);
     }
     setRouteCity(city);
+    setSelection(current => current.ids.length
+      ? { ...current, query: queryString({ ...readFilters(current.query), destination: city }) }
+      : current);
   }, [manualRevision, city]);
 
   function openPurchase(id: string | null) {
@@ -75,18 +82,18 @@ export function App() {
         event.preventDefault();
         document.getElementById('workspace')?.focus();
       }}>Перейти к содержимому</a>
-      <WorkspaceHeader page={inFavorites ? 'favorites' : inPurchases ? 'purchases' : supplierId ? 'supplier' : 'catalog'}
-        location={location} selectedCount={selected} touring={touring} onCompare={() => setCompareRequest(n => n + 1)} />
+      <WorkspaceHeader page={inComparison ? 'comparison' : inFavorites ? 'favorites' : inPurchases ? 'purchases' : supplierId ? 'supplier' : 'catalog'}
+        location={location} selectedCount={selection.ids.length} touring={touring} />
       <main id="workspace" className="page-width workspace" tabIndex={-1}>
-        {openedCatalog && <div hidden={!inCatalog}>
-          <section className="hero" aria-labelledby="page-title">
+        {openedCatalog && <div hidden={!inCatalog && !inComparison}>
+          {inCatalog && <section className="hero" aria-labelledby="page-title">
             <div className="hero-copy">
               <h1 id="page-title">Поиск поставщиков</h1>
               <PageTourButton page="catalog" />
             </div>
-          </section>
-          <Catalog preferredCity={city} cityChange={manualRevision} onSelectionCountChange={setSelected}
-            compareRequest={compareRequest} onSave={(entry, context) => setSaving({ entry, context })} />
+          </section>}
+          <Catalog preferredCity={city} cityChange={manualRevision} comparisonPage={inComparison}
+            selection={selection} onSelectionChange={setSelection} onSave={(entry, context) => setSaving({ entry, context })} />
         </div>}
         {supplierId && <SupplierPage key={supplierId} id={supplierId} routeCity={routeCity} preferredCity={city} cityChange={manualRevision} onSave={(entry, context) => setSaving({ entry, context })} />}
         {inFavorites && <FavoritesPage preferredCity={city} onSave={(entry, context) => setSaving({ entry, context })} />}

@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { Check, Columns3, LayoutGrid, List, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react';
 import { useCatalogResults } from './useCatalogResults';
 import { rememberSearch } from './recentSearches';
+import type { ComparisonSelection } from './comparisonSelection';
+import { ComparisonPage } from '../offers/ComparisonPage';
 import { CompareDialog } from '../offers/CompareDialog';
 import { OfferDialog } from '../offers/OfferDialog';
 import { DestinationFilter } from '../location/DestinationFilter';
@@ -18,20 +20,35 @@ function savedView(): CatalogView {
   catch { return 'grid'; }
 }
 
-type Props = { preferredCity: string; cityChange: number; onSelectionCountChange: (count: number) => void; compareRequest: number; onSave: (entry: Entry, context: SearchContext) => void };
-export default function Catalog({ preferredCity, cityChange, onSelectionCountChange, compareRequest, onSave }: Props) {
-  const [applied, setApplied] = useState(readFilters);
+type Props = {
+  preferredCity: string;
+  cityChange: number;
+  comparisonPage: boolean;
+  selection: ComparisonSelection;
+  onSelectionChange: Dispatch<SetStateAction<ComparisonSelection>>;
+  onSave: (entry: Entry, context: SearchContext) => void;
+};
+export default function Catalog({ preferredCity, cityChange, comparisonPage, selection, onSelectionChange, onSave }: Props) {
+  const [applied, setApplied] = useState(() => readFilters(window.location.search || (selection.ids.length ? selection.query : '')));
   const [draft, setDraft] = useState(applied);
-  const [selected, setSelected] = useState<string[]>([]);
+  const selected = selection.ids;
   const [view, setView] = useState(savedView);
   const [detailId, setDetailId] = useState('');
   const [comparing, setComparing] = useState(false);
   const lastCityChange = useRef(cityChange);
-  const previousRequest = useRef(compareRequest);
   const destination = applied.destination ?? preferredCity;
   const query = queryString({ ...applied, destination });
   const urlQuery = queryString(applied);
   const { result, loadMore, retry } = useCatalogResults(query);
+
+  useEffect(() => {
+    // Restore the search behind an existing comparison when opening a bare bookmark.
+    if (!window.location.search && selected.length && queryString(readFilters()) !== urlQuery) {
+      const url = new URL(window.location.href);
+      url.search = urlQuery;
+      window.history.replaceState(null, '', url);
+    }
+  }, [selected.length, urlQuery]);
 
   useEffect(() => {
     if (lastCityChange.current === cityChange) return;
@@ -46,19 +63,29 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
       if (queryString(restored) === urlQuery) return;
       setDraft(restored);
       setApplied(restored);
-      setSelected([]);
+      onSelectionChange({ query: queryString(restored), ids: [] });
       setDetailId('');
       setComparing(false);
     }
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
-  }, [urlQuery]);
+  }, [urlQuery, onSelectionChange]);
 
-  useEffect(() => { onSelectionCountChange(selected.length); }, [onSelectionCountChange, selected.length]);
+  function setSelected(update: SetStateAction<string[]>) {
+    onSelectionChange(current => ({ query: urlQuery, ids: typeof update === 'function' ? update(current.ids) : update }));
+  }
+
   useEffect(() => {
-    if (previousRequest.current !== compareRequest && selected.length >= 2) setComparing(true);
-    previousRequest.current = compareRequest;
-  }, [compareRequest, selected.length]);
+    if (!result || result.failed || !selected.length) return;
+    const available = new Set(result.entries.map(entry => entry.offer.id));
+    if (selected.every(id => available.has(id))) return;
+    if (result.nextOffset) {
+      if (!result.paging) void loadMore();
+    } else {
+      // The server completed this search. Only now can a withdrawn offer be removed.
+      onSelectionChange(current => ({ ...current, ids: current.ids.filter(id => available.has(id)) }));
+    }
+  }, [result, selected, loadMore, onSelectionChange]);
 
   function apply(next: Filters, reset = false) {
     const filters = { ...next, q: next.q.trim(), quantity: next.quantity ? String(Number(next.quantity)) : '' };
@@ -116,6 +143,20 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
       if (previous) return current.map(id => id === previous.offer.id ? entry.offer.id : id);
       return current.length < 10 ? [...current, entry.offer.id] : current;
     });
+  }
+
+  const table = {
+    entries: compared,
+    alternatives: entries,
+    onAdd: toggle,
+    onRemove: (offerId: string) => setSelected(current => current.filter(id => id !== offerId)),
+    onReplace: (oldId: string, next: Entry) => setSelected(current => current.map(id => id === oldId ? next.offer.id : id)),
+  };
+
+  if (comparisonPage) {
+    const failed = result?.failed || result?.paging === 'failed';
+    const state = !selected.length ? 'empty' : compared.length === selected.length ? 'ready' : failed ? 'failed' : 'loading';
+    return <ComparisonPage {...table} state={state} retry={result?.paging === 'failed' ? loadMore : retry} />;
   }
 
   return (
@@ -203,11 +244,7 @@ export default function Catalog({ preferredCity, cityChange, onSelectionCountCha
         {selected.length === 10 && <p className="selection-limit" role="status"><Check size={15} aria-hidden="true" /> Выбраны 10 поставщиков. Их можно заменить в таблице сравнения.</p>}
       </section>
       {detail && <OfferDialog entry={detail} onClose={() => setDetailId('')} onSave={() => save(detail)} />}
-      {comparing && result && !result.failed && <CompareDialog entries={compared} alternatives={entries}
-        onAdd={next => toggle(next)}
-        onRemove={offerId => setSelected(current => current.filter(id => id !== offerId))}
-        onReplace={(oldId, next) => setSelected(current => current.map(id => id === oldId ? next.offer.id : id))}
-        onClose={() => setComparing(false)} />}
+      {comparing && result && !result.failed && <CompareDialog {...table} onClose={() => setComparing(false)} />}
     </div>
   );
 }

@@ -3,15 +3,15 @@ import { ArrowLeftRight, X } from 'lucide-react'
 import { rub, supplierName, type Entry } from './model'
 import { SelectMenu } from '../ui/SelectMenu'
 import { Modal } from '../ui/Modal'
-import { Contact, deliveryTerms, rating, reliability, Reputation, sources, Sources, terms, total, type Term } from './offerDetails'
 import { documentSummary } from '../suppliers/SupplierDocuments'
+import { Contact, deliveryTerms, rating, reliability, Reputation, sources, Sources, terms, total, type Term } from './offerDetails'
 import './dialogs.css'
 
 function different(values: string[]) { return new Set(values).size > 1 }
 
 type ComparisonEntry = Entry & { deltaKopecks?: number | null }
 
-type ComparisonProps = {
+type TableProps = {
   entries: ComparisonEntry[]
   alternatives?: Entry[]
   onReplace?: (oldOfferId: string, newEntry: Entry) => void
@@ -19,6 +19,10 @@ type ComparisonProps = {
   onRemove?: (offerId: string) => void
   savedOfferIds?: Set<string>
   alternativesMessage?: ReactNode
+  onNavigate?: () => void
+}
+
+type ComparisonProps = TableProps & {
   subtitle?: string
   children?: ReactNode
   onClose: () => void
@@ -26,11 +30,11 @@ type ComparisonProps = {
 
 export function CompareDialog({ onClose, subtitle, children, ...table }: ComparisonProps) {
   return <Modal title="Сравнение предложений" subtitle={subtitle} wide onClose={onClose}>
-    {children ?? <ComparisonTable {...table} onClose={onClose} />}
+    {children ?? <ComparisonTable {...table} onNavigate={onClose} />}
   </Modal>
 }
 
-function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, onRemove, savedOfferIds, alternativesMessage, onClose }: ComparisonProps) {
+export function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, onRemove, savedOfferIds, alternativesMessage, onNavigate }: TableProps) {
   const [differencesOnly, setDifferencesOnly] = useState(false)
   const [editing, setEditing] = useState<number | null>(null)
   const swapButtons = useRef<(HTMLButtonElement | null)[]>([])
@@ -108,15 +112,17 @@ function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, onRemov
       </div>}
       {entries.length === 0 ? <div className="om-comparison-empty">
         <h3>Сравнение пусто</h3>
-        <p>Выберите предложение через «Добавить поставщика».</p>
+        <p>Отметьте товары в каталоге или верните колонку через «Добавить поставщика».</p>
+        <a className="compare-button" href="#catalog" onClick={onNavigate}>Перейти в каталог</a>
       </div> : <div className="om-table-scroll" role="region" aria-label="Таблица сравнения" tabIndex={0}>
         <table className="om-table" style={{ minWidth: 170 + entries.length * 205 }}>
           <thead><tr>
             <th scope="col">Условия</th>
             {entries.map((entry, index) => <th scope="col" key={entry.offer.id}>
               {entry.supplier?.profile?.demo && <span className="om-demo-tag">Демо</span>}
-              <div className="om-column-title"><strong><a className="om-name-link" href={'#supplier/' + encodeURIComponent(entry.offer.supplierId)} onClick={onClose}>{supplierName(entry)}</a></strong>
+              <div className="om-column-title"><strong><a className="om-name-link" href={'#supplier/' + encodeURIComponent(entry.offer.supplierId)} onClick={onNavigate}>{supplierName(entry)}</a></strong>
                 {onRemove && <button type="button" className="om-remove" title="Убрать из сравнения"
+                  data-tour={index === 0 ? 'comparison-supplier' : undefined}
                   aria-label={'Убрать из сравнения: ' + supplierName(entry)}
                   ref={button => { removeButtons.current[index] = button }}
                   onClick={() => removeColumn(index)}><X size={16} aria-hidden /></button>}
@@ -131,7 +137,7 @@ function ComparisonTable({ entries, alternatives = [], onReplace, onAdd, onRemov
           </tr></thead>
           <tbody>
             {visible.map(row => <tr key={row.label}>
-              <th scope="row">{row.label}</th>
+              <th scope="row" data-tour={row.label === 'Сумма без доставки' ? 'comparison-terms' : undefined}>{row.label}</th>
               {entries.map(entry => <td key={entry.offer.id}>{row.render ? row.render(entry) : row.value(entry)}</td>)}
             </tr>)}
             {showSources && <tr><th scope="row">Источники</th>{entries.map(entry => <td key={entry.offer.id}><Sources entry={entry} /></td>)}</tr>}

@@ -12,7 +12,7 @@ it('keeps the most recent catalogue results when an old request resolves last', 
     items: [{ ...offer, name: 'Свежая партия' }], suppliers: { spring: supplier },
   }))
   vi.stubGlobal('fetch', fetcher)
-  render(<Catalog preferredCity="kazan" cityChange={0} compareRequest={0} onSave={vi.fn()} onSelectionCountChange={vi.fn()} />)
+  render(<Catalog preferredCity="kazan" cityChange={0} comparisonPage={false} selection={{ query: '', ids: [] }} onSelectionChange={vi.fn()} onSave={vi.fn()} />)
   fireEvent.change(screen.getByLabelText('Что закупаем'), { target: { value: 'Свежая партия' } })
   fireEvent.click(screen.getByRole('button', { name: 'Найти' }))
   const current = await screen.findByRole('article')

@@ -100,5 +100,6 @@ p.om-price-hint { margin: 0; padding: 0 1.8rem .75rem; flex: none; }
 .om-remove { flex: none; display: grid; place-items: center; min-width: 32px; min-height: 32px; padding: 4px; border: 1px solid var(--border-control); border-radius: 7px; color: var(--muted); background: var(--surface); }
 .om-remove:hover { color: var(--danger-text); background: var(--danger-surface); border-color: currentColor; }
 .om-comparison-empty { text-align: center; padding: 2rem 1rem 2.5rem; border-top: 1px solid var(--line); }
+.om-comparison-empty a { margin-top: 12px; text-decoration: none; }
 .om-comparison-empty h3 { margin: 0 0 .4rem; font-size: 1.15rem; }
 .om-comparison-empty p { margin: 0; color: var(--muted); font-size: .9rem; }

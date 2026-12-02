@@ -21,8 +21,8 @@ export const examples: { label: string; filters: Filters }[] = [
   { label: 'Все продукты', filters: allProducts },
 ];
 
-export function readFilters(): Filters {
-  const params = new URLSearchParams(window.location.search);
+export function readFilters(search = window.location.search): Filters {
+  const params = new URLSearchParams(search);
   if (!['q', 'destination', 'quantity', 'unit', 'offerUnit', 'category'].some(key => params.has(key))) {
     return initial;
   }

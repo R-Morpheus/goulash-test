@@ -6,19 +6,19 @@ import type { useDeliveryLocation } from '../location/location';
 import { ThemeToggle } from './ThemeToggle';
 import './workspace-header.css';
 
-type Page = 'catalog' | 'favorites' | 'purchases' | 'supplier';
+type Page = 'catalog' | 'favorites' | 'purchases' | 'supplier' | 'comparison';
 
 const destinations = [
   { id: 'catalog', label: 'Каталог', icon: LayoutGrid },
   { id: 'favorites', label: 'Избранное', icon: Heart },
   { id: 'purchases', label: 'Мои закупки', icon: FolderOpen },
+  { id: 'comparison', label: 'Сравнение', icon: ChartNoAxesColumn },
 ] as const;
 
-export function WorkspaceHeader({ page, location, selectedCount, onCompare, touring }: {
+export function WorkspaceHeader({ page, location, selectedCount, touring }: {
   page: Page;
   location: ReturnType<typeof useDeliveryLocation>;
   selectedCount: number;
-  onCompare: () => void;
   touring: boolean;
 }) {
   const header = useRef<HTMLElement>(null);
@@ -36,15 +36,10 @@ export function WorkspaceHeader({ page, location, selectedCount, onCompare, tour
         <nav className="top-nav" aria-label="Рабочее пространство">
           {destinations.map(({ id, label, icon: Icon }) =>
             <a key={id} href={'#' + id} className={page === id || (id === 'catalog' && page === 'supplier') ? 'nav-active' : undefined}
-              aria-current={page === id ? 'page' : undefined} aria-label={label} title={label}>
+              aria-current={page === id ? 'page' : undefined} aria-label={id === 'comparison' && selectedCount ? label + ' ' + selectedCount : label} title={label}>
               <Icon size={16} aria-hidden /><span className="nav-label">{label}</span>
+              {id === 'comparison' && selectedCount > 0 && <span className="nav-count">{selectedCount}</span>}
             </a>)}
-          {page === 'catalog' && <button type="button" disabled={selectedCount < 2}
-            aria-label={selectedCount ? `Сравнение ${selectedCount}` : 'Сравнение'}
-            title={selectedCount < 2 ? 'Отметьте хотя бы два предложения' : 'Сравнение'} onClick={onCompare}>
-            <ChartNoAxesColumn size={17} aria-hidden /><span className="nav-label">Сравнение</span>
-            {selectedCount > 0 && <span className="nav-count">{selectedCount}</span>}
-          </button>}
         </nav>
         <div className="header-preferences">
           <ThemeToggle />

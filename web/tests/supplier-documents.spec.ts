@@ -35,3 +35,15 @@ test('продавец без опубликованных документов 
   await page.getByRole('button', { name: /Вода питьевая негазированная/ }).click();
   await expect(page.getByRole('dialog').getByText('Документы и сертификаты на этот товар пока не опубликованы.')).toBeVisible();
 });
+
+test('сравнение показывает документы на воду и отделяет поставщика без сведений', async ({ page }) => {
+  await page.goto('/?q=вода&unit=l&quantity=10#catalog');
+  for (const name of ['Волна и зерно', 'Невский припас']) {
+    const card = page.getByRole('article').filter({ has: page.getByRole('link', { name, exact: true }) });
+    await card.getByRole('checkbox').check();
+  }
+  await page.getByRole('link', { name: /Сравнение/ }).click();
+  const documents = page.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Документы на товар' }) });
+  await expect(documents.getByRole('cell').first()).toContainText('Сертификат качества · образец');
+  await expect(documents.getByRole('cell').last()).toContainText('Документы и сертификаты на этот товар пока не опубликованы.');
+});

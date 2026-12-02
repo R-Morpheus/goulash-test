@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 const launcher = (page: Page) => page.getByRole('button', { name: 'Обучение', exact: true });
 const guide = (page: Page) => page.getByRole('dialog', { name: 'Обучение', exact: true });
+const water = '/?q=вода&destination=kazan&unit=l&quantity=20#catalog';
 
 async function walk(page: Page, titles: string[]) {
   const button = launcher(page);
@@ -23,6 +24,21 @@ async function walk(page: Page, titles: string[]) {
   await expect(dialog).toHaveCount(0);
   await expect(button).toBeFocused();
 }
+
+test('на телефоне обучение в пустом сравнении, избранном и закупках показывает первые действия', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#comparison');
+  await walk(page, ['Сравнение поставщиков', 'Выберите предложения в каталоге']);
+  await page.getByRole('link', { name: 'Избранное', exact: true }).click();
+  await walk(page, ['Товары и поставщики', 'Сохраните первый вариант']);
+  await page.getByRole('link', { name: 'Мои закупки', exact: true }).click();
+  await walk(page, ['Ваши закупки', 'Создайте первую закупку']);
+  await launcher(page).click();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Избранное', exact: true })).toBeVisible();
+  await expect(guide(page)).toHaveCount(0);
+});
 
 test('профиль объясняет документы и расчёт доставки, обучение оставляет поставщика в избранном', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 720 });
@@ -52,4 +68,17 @@ test('обучение в закупке сохраняет заметку и о
     await expect(note).toHaveValue('Ждём ответ к среде');
     await expect(page.getByRole('button', { name: 'Подготовить запрос' })).toHaveAttribute('aria-expanded', 'false');
   } finally { await page.request.delete('/api/v1/purchases/' + id); }
+});
+
+test('при выбранных поставщиках обучение показывает таблицу, управление составом и различия', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(water);
+  const cards = page.getByRole('article');
+  await cards.nth(0).getByRole('checkbox').check();
+  await cards.nth(1).getByRole('checkbox').check();
+  await page.getByRole('link', { name: /Сравнение/ }).click();
+  await expect(page.getByRole('region', { name: 'Таблица сравнения' })).toBeVisible();
+  await walk(page, ['Сравнение поставщиков', 'Измените состав сравнения', 'Сопоставьте условия', 'Оставьте только различия']);
+  await expect(page.getByRole('checkbox', { name: 'Только различия' })).not.toBeChecked();
+  await expect(page.getByRole('button', { name: /Убрать из сравнения:/ })).toHaveCount(2);
 });
